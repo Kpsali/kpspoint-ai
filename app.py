@@ -1,13 +1,3 @@
-import io
-import os
-import google.generativeai as genai
-from PIL import Image
-import qrcode
-import replicate
-import streamlit as st
-from supabase import Client, create_client
-
-# --- API Configuration ---
 import streamlit as st
 
 st.set_page_config(page_title="My AI App", layout="centered")
@@ -47,6 +37,50 @@ st.markdown(
 )
 
 # --- App UI Example ---
+st.title("AI Assistant 🤖")
+
+# Chat history display cheyyunna sthalam
+st.write("Chat messages ivide varum...")
+
+# Dummy chat history to test scrolling
+for i in range(5):
+    st.write(f"Previous message {i}")
+
+# --- FIXED BUTTONS AT THE BOTTOM (Using Streamlit buttons) ---
+# Oru empty container/div vechu buttons-ne athilekk CSS vazhi maattunnu
+st.markdown('<div class="fixed-buttons-container">', unsafe_allow_html=True)
+col1, col2 = st.columns(
+    [1, 1], gap="small"
+)  # or st.container use cheyyam
+
+with col1:
+    img_btn = st.button("🖼️ Image Generator", use_container_width=True)
+with col2:
+    vid_btn = st.button("🎥 Video Generator", use_container_html=True)
+
+st.markdown("</div>", unsafe_allow_html=True)
+
+# Button clicks check cheyyaanulla logic
+if img_btn:
+    st.success("Image Generator click cheythu!")
+
+if vid_btn:
+    st.success("Video Generator click cheythu!")
+
+# --- USER CHAT INPUT LOGIC ---
+prompt = st.chat_input("Type your message here...")
+if prompt:
+    st.write(f"User: {prompt}")
+import io
+import os
+import google.generativeai as genai
+from PIL import Image
+import qrcode
+import replicate
+import streamlit as st
+from supabase import Client, create_client
+
+# --- API Configuration ---
 st.title("AI Assistant 🤖")
 
 # Chat history display cheyyunna sthalam
