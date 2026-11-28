@@ -35,7 +35,7 @@ st.markdown(
 
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-3.5-flash-lite") # Updated model name for better stability
+model = genai.GenerativeModel("gemini-3.5-flash-lite")  # Stable model for chat memory
 
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
@@ -159,19 +159,33 @@ if user_email:
         ["💬 AI Chat", "🎨 Image Generator", "🎥 Video Generator"]
     )
 
-    # ==================== TAB 1: CHAT ====================
+    # ==================== TAB 1: CHAT WITH MEMORY ====================
     with tab1:
         st.title("🤖 kpspoint AI Assistant")
         st.write(
-            "ചോദിക്കൂ, ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യൂ, അനലൈസ് ചെയ്യൂ! | Ask questions, upload images & analyze!"
+            "ചോദിക്കൂ, ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യൂ, അനലൈസ് ചെയ്യൂ! (Memory Enabled) | Ask questions, upload images & analyze!"
         )
 
+        # Initialize session state for messages and Gemini chat history
         if "messages" not in st.session_state:
             st.session_state.messages = []
 
+        if "gemini_history" not in st.session_state:
+            st.session_state.gemini_history = []
+
+        # Create chat session with history memory
+        chat = model.start_chat(
+            history=st.session_state.get("gemini_raw_history", [])
+        )
+        if "gemini_raw_history" not in st.session_state:
+            st.session_state.gemini_raw_history = []
+
+        # Display previous messages
         for message in st.session_state.messages:
             with st.chat_message(message["role"]):
                 st.markdown(message["content"])
+                if "image" in message and message["image"]:
+                    st.image(message["image"], caption="Uploaded Image")
 
         uploaded_file = st.file_uploader(
             "Upload an image or file (Optional) | ഒരു ചിത്രമോ ഫയലോ അപ്‌ലോഡ് ചെയ്യുക",
@@ -184,9 +198,11 @@ if user_email:
 
         if prompt or uploaded_file:
             file_to_send = None
+            img_to_display = None
             if uploaded_file:
                 if uploaded_file.type.startswith("image/"):
                     file_to_send = Image.open(uploaded_file)
+                    img_to_display = file_to_send
                 else:
                     file_to_send = uploaded_file.read()
 
@@ -196,27 +212,36 @@ if user_email:
                 else "Analyze this file/image | ഈ ഫയൽ/ചിത്രം അനലൈസ് ചെയ്യുക"
             )
 
+            # Append user message to UI state
             st.session_state.messages.append(
-                {"role": "user", "content": user_text}
+                {"role": "user", "content": user_text, "image": img_to_display}
             )
             with st.chat_message("user"):
                 st.markdown(user_text)
-                if file_to_send and uploaded_file.type.startswith("image/"):
-                    st.image(file_to_send, caption="Uploaded Image")
+                if img_to_display:
+                    st.image(img_to_display, caption="Uploaded Image")
 
             with st.chat_message("assistant"):
                 with st.spinner("⏳ AI ചിന്തിക്കുന്നു... | AI is thinking..."):
                     try:
+                        # Send message to Gemini with memory retention
                         if file_to_send:
-                            response = model.generate_content(
+                            response = chat.send_message(
                                 [file_to_send, user_text]
                             )
                         else:
-                            response = model.generate_content(user_text)
+                            response = chat.send_message(user_text)
+
                         st.markdown(response.text)
+
+                        # Append assistant message to UI state
                         st.session_state.messages.append(
-                            {"role": "assistant", "content": response.text}
+                            {"role": "model", "content": response.text}
                         )
+
+                        # Update raw history for memory
+                        st.session_state.gemini_raw_history = chat.history
+
                     except Exception as e:
                         st.error(f"Error: {e}")
 
