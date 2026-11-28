@@ -77,15 +77,19 @@ supabase: Client = create_client(url, key)
 
 # --- Helper Functions ---
 def generate_upi_qr():
-    upi_id = "shoukathali.kalathingalpalliyali@federal"
+    upi_id = "YOUR_FEDERAL_UPI_ID_HERE"  # <--- ഇവിടെ നിങ്ങളുടെ ഫെഡറൽ ബാങ്ക് UPI ID നൽകുക
     payee_name = "KPSPOINT"
     amount = "100"
     note = "10 Credits"
+
+    # UPI Link നിർമ്മിക്കുന്നു
     upi_link = f"upi://pay?pa={upi_id}&pn={payee_name}&am={amount}&cu=INR&tn={note}"
+
     qr = qrcode.QRCode(version=1, box_size=10, border=2)
     qr.add_data(upi_link)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white")
+
     buffer = io.BytesIO()
     img.save(buffer, format="PNG")
     buffer.seek(0)
