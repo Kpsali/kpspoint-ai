@@ -49,7 +49,7 @@ st.markdown(
             }
             /* Add padding at the bottom of chat container so text isn't hidden behind input */
             .main .block-container {
-                padding-bottom: 120px;
+                padding-bottom: 90px;
             }
         }
     </style>
