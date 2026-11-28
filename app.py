@@ -116,7 +116,7 @@ def get_image_bytes(output):
 with st.sidebar:
     # Logo Add ചെയ്യാം (നിങ്ങളുടെ ലോഗോ ഇമേജ് ലോക്കലിൽ ഉണ്ടെങ്കിൽ 'logo.png' നൽകുക അല്ലെങ്കിൽ എമോജി ഉപയോഗിക്കാം)
     st.image(
-        "https://img.icons8.com/clouds/100/artificial-intelligence.png", width=80
+        "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500", width=500
     )
     st.title("KPSPOINT AI")
     st.markdown("---")
