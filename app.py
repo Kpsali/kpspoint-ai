@@ -7,56 +7,10 @@ import replicate
 import streamlit as st
 from supabase import Client, create_client
 
-# --- App Page Config ---
-st.set_page_config(
-    page_title="kpspoint AI Studio", page_icon="🚀", layout="wide"
-)
-
-# --- ZOOM & MOBILE OPTIMIZED CSS ---
-zoom_level = st.sidebar.session_state.get("zoom_level", 100)
-
-st.markdown(
-    f"""
-    <style>
-        .stApp {{
-            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-            color: #f8fafc;
-            zoom: {zoom_level}%;
-        }}
-        [data-testid="stSidebar"] {{
-            background-color: #090d16;
-            border-right: 1px solid #1e293b;
-        }}
-        /* Fixed Bottom Chat Input */
-        .stChatInput {{
-            position: fixed !important;
-            bottom: 60px !important;
-            left: 50% !important;
-            transform: translateX(-50%) !important;
-            width: 90% !important;
-            max-width: 800px !important;
-            z-index: 999999 !important;
-        
-        footer {{ visibility: hidden; }}
-        .main .block-container {{
-            padding-bottom: 160px !important;
-        }}
-        .stButton button {{
-            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-            color: white;
-            border-radius: 10px;
-            padding: 8px 16px;
-            font-weight: bold;
-            border: none;
-        }}
-    </style>
-""",
-    unsafe_allow_html=True,
-)
-
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 model = genai.GenerativeModel("gemini-3.5-flash-lite")
+
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
 # --- Supabase Configuration ---
@@ -72,12 +26,10 @@ def generate_upi_qr():
     amount = "100"
     note = "10 Credits"
     upi_link = f"upi://pay?pa={upi_id}&pn={payee_name}&am={amount}&cu=INR&tn={note}"
-
     qr = qrcode.QRCode(version=1, box_size=10, border=2)
     qr.add_data(upi_link)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white")
-
     buffer = io.BytesIO()
     img.save(buffer, format="PNG")
     buffer.seek(0)
@@ -97,6 +49,7 @@ def get_user_credits(email):
             ).execute()
             return 10
     except Exception as e:
+        st.error(f"Database Error: {e}")
         return 0
 
 
@@ -120,183 +73,202 @@ def get_image_bytes(output):
     return item
 
 
-# ==================== SIDEBAR ====================
-st.sidebar.title("🔐 KPSPOINT AI")
-logo_url = "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500"
-st.sidebar.image(logo_url, width=120, caption="KPSPOINT Studio")
+# --- Main App UI ---
+st.set_page_config(
+    page_title="kpspoint AI Studio", page_icon="🚀", layout="wide"
+)
 
+st.sidebar.title("🔐 Login / Sign Up")
 user_email = st.sidebar.text_input("Enter your email to start:")
 
 if user_email:
     credits = get_user_credits(user_email)
-    st.sidebar.success(f"Logged in: {user_email}")
+    st.sidebar.success(f"Logged in as: {user_email}")
     st.sidebar.metric("💰 Your Credits", credits)
 
-    # --- NAVIGATION MENU (Replaces Top Tabs for better Mobile UI) ---
+    # Recharge Button
     st.sidebar.markdown("---")
-    app_mode = st.sidebar.radio(
-        "📂 Navigation",
-        ["💬 AI Chat & Tools", "🎨 Image Generator", "🎥 Video Generator", "⚙️ Settings & Upgrade"]
+    if st.sidebar.button("💳 Recharge Credits"):
+        st.sidebar.subheader("📱 Scan & Pay")
+        qr_buffer = generate_upi_qr()
+        st.sidebar.image(qr_buffer, width=200)
+        st.sidebar.code(
+            "shoukathali.kalathingalpalliyali@federal", language=None
+        )
+        st.sidebar.markdown("---")
+        st.sidebar.markdown("**🌍 International Users:**")
+        st.sidebar.link_button(
+            "Pay via PayPal 💵", "https://paypal.me/kpyard"
+        )
+        st.sidebar.markdown("---")
+        st.sidebar.write("📸 **After payment**, send screenshot to:")
+        st.sidebar.write("**WhatsApp:** +91 88487 03120")
+        st.sidebar.write("We'll add your credits within 5 minutes! ⚡")
+
+    # No credits check
+    if credits <= 0:
+        st.sidebar.error("❌ No credits left!")
+        st.sidebar.markdown("---")
+        st.sidebar.subheader("💳 Recharge Credits")
+        st.sidebar.write("**Price:** ₹100 = 10 Credits")
+
+        st.sidebar.markdown("#### 📱 Scan & Pay")
+        qr_buffer = generate_upi_qr()
+        st.sidebar.image(qr_buffer, width=200)
+
+        st.sidebar.code(
+            "shoukathali.kalathingalpalliyali@federal", language=None
+        )
+
+        st.sidebar.markdown("---")
+        st.sidebar.markdown("**🌍 International Users:**")
+        st.sidebar.link_button(
+            "Pay via PayPal 💵", "https://paypal.me/kpyard"
+        )
+
+        st.sidebar.markdown("---")
+        st.sidebar.write("📸 **After payment**, send screenshot to:")
+        st.sidebar.write("**WhatsApp:** +91 88487 03120")
+        st.sidebar.write("We'll add your credits within 5 minutes! ⚡")
+        st.stop()
+
+    # Tabs Setup
+    tab1, tab2, tab3 = st.tabs(
+        ["💬 AI Chat", "🎨 Image Generator", "🎥 Video Generator"]
     )
 
-    # Low Credit Block
-    if credits <= 0 and app_mode != "⚙️ Settings & Upgrade":
-        st.sidebar.error("❌ No credits left! Please upgrade.")
-        app_mode = "⚙️ Settings & Upgrade"
-
-    # ==================== TAB 1: CHAT WITH TOOLS ====================
-    if app_mode == "💬 AI Chat & Tools":
-        st.markdown("### 🤖 Advanced AI Assistant & Studio")
+    # ==================== TAB 1: CHAT ====================
+    with tab1:
+        st.title("🤖 kpspoint AI Assistant")
+        st.write(
+            "ചോദിക്കൂ, ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യൂ, അനലൈസ് ചെയ്യൂ! (സൗജന്യം) | Ask questions, upload images & analyze for FREE!"
+        )
 
         if "messages" not in st.session_state:
             st.session_state.messages = []
-        if "gemini_raw_history" not in st.session_state:
-            st.session_state.gemini_raw_history = []
-        if "library" not in st.session_state:
-            st.session_state.library = []
-
-        chat = model.start_chat(history=st.session_state.gemini_raw_history)
 
         for message in st.session_state.messages:
             with st.chat_message(message["role"]):
                 st.markdown(message["content"])
-                if "image" in message and message["image"]:
-                    st.image(message["image"], width=300)
 
-        with st.expander("➕ Bottom Toolkit (Image/File Upload, Camera, Voice, Web Search & Library)", expanded=False):
-            col1, col2 = st.columns(2)
-            with col1:
-                uploaded_image = st.file_uploader("🖼️ Upload Image", type=["jpg", "jpeg", "png"])
-                uploaded_file = st.file_uploader("📁 Upload File", type=["pdf", "txt", "docx"])
-                enable_cam = st.checkbox("📸 Enable Camera Permission")
-                camera_image = None
-                if enable_cam:
-                    camera_image = st.camera_input("Take a photo")
-            with col2:
-                web_search_enabled = st.checkbox("🌐 Enable Web Search")
-                if st.button("⭐ Add Last Answer to Library"):
-                    if st.session_state.messages:
-                        last_msg = st.session_state.messages[-1]["content"]
-                        st.session_state.library.append(last_msg)
-                        st.success("Saved to Library! 📚")
-                    else:
-                        st.warning("No message to save.")
-                audio_data = st.audio_input("🎙️ Voice Input (Record)")
+        uploaded_file = st.file_uploader(
+            "Upload an image or file (Optional) | ഒരു ചിത്രമോ ഫയലോ അപ്‌ലോഡ് ചെയ്യുക",
+            type=["jpg", "jpeg", "png", "pdf", "txt"],
+        )
 
-        active_file = None
-        display_img = None
+        prompt = st.chat_input(
+            "Type your question here... | നിങ്ങളുടെ ചോദ്യം ഇവിടെ ടൈപ്പ് ചെയ്യുക..."
+        )
 
-        if uploaded_image:
-            active_file = Image.open(uploaded_image)
-            display_img = active_file
-        elif camera_image:
-            active_file = Image.open(camera_image)
-            display_img = active_file
-        elif uploaded_file:
-            active_file = uploaded_file.read()
-        elif audio_data:
-            active_file = audio_data.read()
+        if prompt or uploaded_file:
+            file_to_send = None
+            if uploaded_file:
+                if uploaded_file.type.startswith("image/"):
+                    file_to_send = Image.open(uploaded_file)
+                else:
+                    file_to_send = uploaded_file.read()
 
-        prompt = st.chat_input("Type your message here...")
-
-        if prompt or active_file or audio_data:
-            user_text = prompt if prompt else "Analyze this attachment."
-            if audio_data:
-                user_text = "[Voice Input Audio Attached] " + user_text
-            if web_search_enabled:
-                user_text = f"[Web Search Active] {user_text}"
-
-            st.session_state.messages.append(
-                {"role": "user", "content": user_text, "image": display_img}
+            user_text = (
+                prompt
+                if prompt
+                else "Analyze this file/image | ഈ ഫയൽ/ചിത്രം അനലൈസ് ചെയ്യുക"
             )
 
+            st.session_state.messages.append(
+                {"role": "user", "content": user_text}
+            )
             with st.chat_message("user"):
                 st.markdown(user_text)
-                if display_img:
-                    st.image(display_img, width=300)
-                if audio_data:
-                    st.audio(audio_data)
+                if file_to_send and uploaded_file.type.startswith("image/"):
+                    st.image(file_to_send, caption="Uploaded Image")
 
             with st.chat_message("assistant"):
-                with st.spinner("✨ AI is thinking..."):
+                with st.spinner("⏳ AI ചിന്തിക്കുന്നു... | AI is thinking..."):
                     try:
-                        if active_file and not audio_data:
-                            response = chat.send_message([active_file, user_text])
-                        elif audio_data:
-                            response = chat.send_message([{"mime_type": "audio/wav", "data": active_file}, user_text])
+                        if file_to_send:
+                            response = model.generate_content(
+                                [file_to_send, user_text]
+                            )
                         else:
-                            response = chat.send_message(user_text)
-
+                            response = model.generate_content(user_text)
                         st.markdown(response.text)
                         st.session_state.messages.append(
-                            {"role": "model", "content": response.text}
+                            {"role": "assistant", "content": response.text}
                         )
-                        st.session_state.gemini_raw_history = chat.history
                     except Exception as e:
                         st.error(f"Error: {e}")
 
-        if st.session_state.library:
-            with st.sidebar.expander("📚 Saved Library"):
-                for idx, item in enumerate(st.session_state.library):
-                    st.write(f"{idx+1}. {item[:40]}...")
-
     # ==================== TAB 2: IMAGE GENERATOR ====================
-    elif app_mode == "🎨 Image Generator":
-        st.markdown("### 🎨 AI Image Studio")
-        img_prompt = st.text_input("Enter image prompt (English):", key="img_prt")
-        if st.button("Generate Image 🖼️", key="btn_img"):
-            if img_prompt and credits >= 1:
-                with st.spinner("Generating image..."):
-                    output = replicate.run(
-                        "stability-ai/sdxl:39ed52f2a78e934b3ba6e2a89f5b1c712de7dfea535525255b1aa35c5565e08b",
-                        input={"prompt": img_prompt},
-                    )
-                    st.session_state["generated_img"] = get_image_bytes(output)
-                    deduct_credits(user_email, 1)
-                    st.rerun()
+    with tab2:
+        st.title("🎨 AI Image Generator")
+        st.write(
+            "Generate stunning images just by typing a prompt! (Costs 1 Credit) | ഒരു പ്രോംപ്റ്റ് നൽകി മനോഹരമായ ചിത്രങ്ങൾ ഉണ്ടാക്കുക! (1 ക്രെഡിറ്റ്)"
+        )
+
+        img_prompt = st.text_input(
+            "Enter image description (in English):",
+            placeholder="e.g., A futuristic city with flying cars, cyberpunk style, 8k resolution",
+            key="image_prompt",
+        )
+
+        if st.button("Generate Image 🖼️", key="btn_generate_image"):
+            if not img_prompt.strip():
+                st.warning("Please enter a description!")
+            elif credits < 1:
+                st.error("❌ You need at least 1 credit to generate an image.")
+            else:
+                with st.spinner("⏳ Generating image..."):
+                    try:
+                        output = replicate.run(
+                            "stability-ai/sdxl:39ed52f2a78e934b3ba6e2a89f5b1c712de7dfea535525255b1aa35c5565e08b",
+                            input={"prompt": img_prompt.strip()},
+                        )
+                        st.session_state["generated_img"] = get_image_bytes(
+                            output
+                        )
+                        deduct_credits(user_email, 1)
+                        st.success("✅ Image generated successfully!")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error: {repr(e)}")
 
         if st.session_state.get("generated_img"):
-            st.image(st.session_state["generated_img"], use_container_width=True)
+            st.image(
+                st.session_state["generated_img"], caption="Generated Image"
+            )
 
     # ==================== TAB 3: VIDEO GENERATOR ====================
-    elif app_mode == "🎥 Video Generator":
-        st.markdown("### 🎥 AI Video Studio")
-        video_prompt = st.text_input("Enter video prompt (English):", key="vid_prt")
-        if st.button("Generate Video 🎬", key="btn_vid"):
-            if video_prompt and credits >= 5:
-                with st.spinner("Generating video... (Takes 1-2 mins)"):
-                    output = replicate.run(
-                        "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
-                        input={"prompt": video_prompt},
-                    )
-                    st.video(get_image_bytes(output))
-                    deduct_credits(user_email, 5)
+    with tab3:
+        st.title("🎥 AI Video Generator")
+        st.write(
+            "Generate short cinematic clips and reels! (Costs 5 Credits) | സിനിമാറ്റിക് വീഡിയോകൾ ഉണ്ടാക്കുക! (5 ക്രെഡിറ്റ്)"
+        )
 
-    # ==================== TAB 4: SETTINGS & UPGRADE (UPI QR & Zoom) ====================
-    elif app_mode == "⚙️ Settings & Upgrade":
-        st.markdown("### ⚙️ Settings & Credit Upgrade")
+        video_prompt = st.text_input(
+            "Enter video description (in English):",
+            placeholder="e.g., A futuristic car driving through a neon city at night, cinematic lighting, 4k",
+            key="video_prompt_input",
+        )
 
-        st.subheader("🔍 Page Zoom Settings")
-        zoom_level = st.slider("Adjust Page Zoom (%)", 75, 150, 100, 5)
-        st.session_state["zoom_level"] = zoom_level
-        if st.button("Apply Zoom"):
-            st.rerun()
-
-        st.markdown("---")
-        st.subheader("🚀 Upgrade Credits (Scan & Pay)")
-        st.write("Scan the UPI QR code below to add credits to your account:")
-
-        col1, col2 = st.columns(2)
-        with col1:
-            st.image(generate_upi_qr(), width=200, caption="Scan with any UPI App")
-        with col2:
-            st.info("UPI ID for Payment:")
-            st.code("shoukathali.kalathingalpalliyali@federal", language=None)
-            st.success("After payment, contact admin or automated verification will update your credits.")
-
-        st.markdown("---")
-        st.subheader("📢 App Updates")
-        st.info("Current Version: v1.2.0 (Stable)\n- Added Voice, Camera, File Uploads\n- Fixed Mobile Chat Input UI\n- Added Zoom & UPI Upgrade System")
-
+        if st.button("Generate Video 🎬", key="btn_generate_video"):
+            if not video_prompt.strip():
+                st.warning("Please enter a description!")
+            elif credits < 5:
+                st.error("❌ You need at least 5 credits to generate a video.")
+            else:
+                with st.spinner(
+                    "⏳ Generating video... This may take 1-2 minutes..."
+                ):
+                    try:
+                        output = replicate.run(
+                            "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
+                            input={"prompt": video_prompt.strip()},
+                        )
+                        video_bytes = get_image_bytes(output)
+                        st.success("✅ Video generated successfully!")
+                        st.video(video_bytes)
+                        deduct_credits(user_email, 5)
+                    except Exception as e:
+                        st.error(f"Error: {e}")
 else:
-    st.info("👈 Please enter your email in the sidebar to start.")
+    st.info("👈 Please enter your email in the sidebar to access the AI Studio.")
