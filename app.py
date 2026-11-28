@@ -7,12 +7,12 @@ import replicate
 import streamlit as st
 from supabase import Client, create_client
 
-# --- Page Configuration & Styling (Premium Look & Hide Streamlit Elements) ---
+# --- Page Configuration & Styling (Mobile Optimized & Premium Look) ---
 st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Premium Look & UI adjustments
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style
 st.markdown(
     """
     <style>
@@ -21,7 +21,6 @@ st.markdown(
             background-color: #0e1117;
             color: #ffffff;
         }
-        /* Hide default streamlit footer/header elements if needed */
         #MainMenu {visibility: visible;}
         footer {visibility: hidden;}
 
@@ -34,12 +33,17 @@ st.markdown(
             margin-bottom: 20px;
         }
 
-        /* Custom input bar adjustments */
-        .stChatInput {
-            position: fixed;
-            bottom: 0;
-            background: #0e1117;
-            padding-bottom: 20px;
+        /* Mobile Responsive adjustments for chat input */
+        @media screen and (max-width: 768px) {
+            .stChatInput {
+                position: fixed !important;
+                bottom: 0px !important;
+                left: 0px !important;
+                right: 0px !important;
+                padding: 10px !important;
+                background-color: #0e1117 !important;
+                z-index: 999999;
+            }
         }
     </style>
 """,
@@ -114,9 +118,9 @@ def get_image_bytes(output):
 
 # --- Sidebar UI (Logo, Login, Payments) ---
 with st.sidebar:
-    # Logo Add ചെയ്യാം (നിങ്ങളുടെ ലോഗോ ഇമേജ് ലോക്കലിൽ ഉണ്ടെങ്കിൽ 'logo.png' നൽകുക അല്ലെങ്കിൽ എമോജി ഉപയോഗിക്കാം)
     st.image(
-        "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500", width=500
+        "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
+        width=200,
     )
     st.title("KPSPOINT AI")
     st.markdown("---")
@@ -167,10 +171,7 @@ if credits <= 0:
     )
     st.stop()
 
-# --- Mode Selection (Instead of Tabs, Using Selectbox or Radio for Bottom Bar features) ---
-st.markdown(
-    "### 🌟 Select AI Mode", unsafe_allow_html=True
-)  # Top cleaner look
+# --- Mode Selection ---
 ai_mode = st.radio(
     "Choose Service:",
     [
@@ -194,8 +195,8 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # Bottom Plus Button / Attachment Options Expander
-    with st.expander("➕ Click here to attach File, Photo, Voice, or Camera"):
+    # Attachment Options Expander (Mobile friendly file/photo upload)
+    with st.expander("➕ Attach File, Photo or Camera"):
         col1, col2 = st.columns(2)
         with col1:
             uploaded_file = st.file_uploader(
@@ -204,13 +205,11 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with col2:
             camera_photo = st.camera_input("Take a Photo")
 
-        voice_note = st.audio_input("Record Voice Message")
-
     prompt = st.chat_input("Type your message here...")
 
     active_file = uploaded_file or camera_photo
 
-    if prompt or active_file or voice_note:
+    if prompt or active_file:
         file_to_send = None
         input_text = prompt if prompt else "Analyze this attachment."
 
