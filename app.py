@@ -37,19 +37,27 @@ st.markdown(
         .stTabs [aria-selected="true"] {
             background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important;
         }
-        /* Fixed Bottom Chat Input & Padding to prevent overlap on mobile */
+
+        /* 📱 FIXED MOBILE OVERLAP & CHAT INPUT POSITION */
         .stChatInput {
             position: fixed !important;
-            bottom: 15px !important;
+            bottom: 60px !important;  /* 65px aakkiyathukondu mukalilekku varum */
             left: 50% !important;
             transform: translateX(-50%) !important;
-            width: 92% !important;
+            width: 90% !important;
             max-width: 800px !important;
             z-index: 999999 !important;
         }
-        .main .block-container {
-            padding-bottom: 140px !important;
+
+        /* Hide Streamlit Footer Branding to prevent overlap */
+        footer {
+            visibility: hidden;
         }
+
+        .main .block-container {
+            padding-bottom: 160px !important;
+        }
+
         .stButton button {
             background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
             color: white;
