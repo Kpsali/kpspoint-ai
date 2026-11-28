@@ -77,7 +77,7 @@ supabase: Client = create_client(url, key)
 
 # --- Helper Functions ---
 def generate_upi_qr():
-    upi_id = "YOUR_FEDERAL_UPI_ID_HERE"  #shoukathali.kalathingalpalliyali@federal
+    upi_id = "shoukathali.kalathingalpalliyali@federal"  #
     payee_name = "KPSPOINT"
     amount = "100"
     note = "10 Credits"
