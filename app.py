@@ -35,7 +35,7 @@ st.markdown(
 
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-3.5-flash-lite")
+model = genai.GenerativeModel("gemini-3.5-flash-lite") # Updated model name for better stability
 
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
@@ -163,7 +163,7 @@ if user_email:
     with tab1:
         st.title("🤖 kpspoint AI Assistant")
         st.write(
-            "ചോദിക്കൂ, ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യൂ, അനലൈസ് ചെയ്യൂ! (സൗജന്യം) | Ask questions, upload images & analyze for FREE!"
+            "ചോദിക്കൂ, ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യൂ, അനലൈസ് ചെയ്യൂ! | Ask questions, upload images & analyze!"
         )
 
         if "messages" not in st.session_state:
@@ -224,7 +224,7 @@ if user_email:
     with tab2:
         st.title("🎨 AI Image Generator")
         st.write(
-            "Generate stunning images just by typing a prompt! (Costs 1 Credit) | ഒരു പ്രോംപ്റ്റ് നൽകി മനോഹരമായ ചിത്രങ്ങൾ ഉണ്ടാക്കുക! (1 ക്രെഡിറ്റ്)"
+            "Generate stunning images just by typing a prompt! (Costs 1 Credit)"
         )
 
         img_prompt = st.text_input(
@@ -263,7 +263,7 @@ if user_email:
     with tab3:
         st.title("🎥 AI Video Generator")
         st.write(
-            "Generate short cinematic clips and reels! (Costs 5 Credits) | സിനിമാറ്റിക് വീഡിയോകൾ ഉണ്ടാക്കുക! (5 ക്രെഡിറ്റ്)"
+            "Generate short cinematic clips and reels! (Costs 5 Credits)"
         )
 
         video_prompt = st.text_input(
