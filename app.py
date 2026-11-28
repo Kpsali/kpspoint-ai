@@ -135,7 +135,7 @@ def get_image_bytes(output):
 st.sidebar.title("🔐 KPSPOINT AI")
 
 # --- LOGO DISPLAY (Sidebar) ---
-logo_url = "https://via.placeholder.com/150"
+logo_url = "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500"
 st.sidebar.image(logo_url, width=120, caption="KPSPOINT Studio")
 
 user_email = st.sidebar.text_input("Enter your email to start:")
