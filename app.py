@@ -53,7 +53,7 @@ st.markdown(
                 bottom: 15px !important;
                 left: 10px !important;
                 right: 10px !important;
-                padding: 15px !important;
+                padding: 20px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
