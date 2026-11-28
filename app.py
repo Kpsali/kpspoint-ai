@@ -7,6 +7,45 @@ import replicate
 import streamlit as st
 from supabase import Client, create_client
 
+# --- Page Configuration & Styling (Premium Look & Hide Streamlit Elements) ---
+st.set_page_config(
+    page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
+)
+
+# Custom CSS for Premium Look & UI adjustments
+st.markdown(
+    """
+    <style>
+        /* Main background & Font */
+        .stApp {
+            background-color: #0e1117;
+            color: #ffffff;
+        }
+        /* Hide default streamlit footer/header elements if needed */
+        #MainMenu {visibility: visible;}
+        footer {visibility: hidden;}
+
+        /* Premium card styling */
+        .card {
+            background: #1e212b;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #30363d;
+            margin-bottom: 20px;
+        }
+
+        /* Custom input bar adjustments */
+        .stChatInput {
+            position: fixed;
+            bottom: 0;
+            background: #0e1117;
+            padding-bottom: 20px;
+        }
+    </style>
+""",
+    unsafe_allow_html=True,
+)
+
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 model = genai.GenerativeModel("gemini-3.5-flash-lite")
@@ -73,202 +112,198 @@ def get_image_bytes(output):
     return item
 
 
+# --- Sidebar UI (Logo, Login, Payments) ---
+with st.sidebar:
+    # Logo Add ചെയ്യാം (നിങ്ങളുടെ ലോഗോ ഇമേജ് ലോക്കലിൽ ഉണ്ടെങ്കിൽ 'logo.png' നൽകുക അല്ലെങ്കിൽ എമോജി ഉപയോഗിക്കാം)
+    st.image(
+        "https://img.icons8.com/clouds/100/artificial-intelligence.png", width=80
+    )
+    st.title("KPSPOINT AI")
+    st.markdown("---")
+
+    st.subheader("🔐 Login / Sign Up")
+    user_email = st.text_input("Enter your email to start:")
+
+    if user_email:
+        credits = get_user_credits(user_email)
+        st.success(f"Logged in: {user_email}")
+        st.metric("💰 Your Credits", credits)
+
+        st.markdown("---")
+        st.subheader("💳 Recharge Credits")
+        st.write("**Price:** ₹100 = 10 Credits")
+
+        # UPI QR Code
+        st.markdown("#### 📱 UPI Scan & Pay")
+        qr_buffer = generate_upi_qr()
+        st.image(qr_buffer, width=180)
+        st.code("shoukathali.kalathingalpalliyali@federal", language=None)
+
+        st.markdown("---")
+        st.markdown("#### 🌍 International Users")
+        st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
+
+        st.markdown("---")
+        st.write("📸 **After payment**, send screenshot to:")
+        st.write("**WhatsApp:** +91 88487 03120")
+        st.write("⚡ Added within 5 minutes!")
+
 # --- Main App UI ---
-st.set_page_config(
-    page_title="kpspoint AI Studio", page_icon="🚀", layout="wide"
+if not user_email:
+    st.markdown(
+        "<h1 style='text-align: center; color: #4F8BF9;'>🚀 Welcome to KPSPOINT AI Studio</h1>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "<h3 style='text-align: center; color: gray;'>Please enter your email in the sidebar to start.</h3>",
+        unsafe_allow_html=True,
+    )
+    st.stop()
+
+credits = get_user_credits(user_email)
+if credits <= 0:
+    st.error(
+        "❌ You have 0 credits left! Please recharge from the sidebar to continue."
+    )
+    st.stop()
+
+# --- Mode Selection (Instead of Tabs, Using Selectbox or Radio for Bottom Bar features) ---
+st.markdown(
+    "### 🌟 Select AI Mode", unsafe_allow_html=True
+)  # Top cleaner look
+ai_mode = st.radio(
+    "Choose Service:",
+    [
+        "💬 AI Chat & File Analyzer",
+        "🎨 Image Generator (1 Credit)",
+        "🎥 Video Generator (5 Credits)",
+    ],
+    horizontal=True,
 )
 
-st.sidebar.title("🔐 Login / Sign Up")
-user_email = st.sidebar.text_input("Enter your email to start:")
+st.markdown("---")
 
-if user_email:
-    credits = get_user_credits(user_email)
-    st.sidebar.success(f"Logged in as: {user_email}")
-    st.sidebar.metric("💰 Your Credits", credits)
+# ==================== 1. AI CHAT & FILE ANALYZER ====================
+if ai_mode == "💬 AI Chat & File Analyzer":
+    st.title("🤖 AI Assistant")
 
-    # Recharge Button
-    st.sidebar.markdown("---")
-    if st.sidebar.button("💳 Recharge Credits"):
-        st.sidebar.subheader("📱 Scan & Pay")
-        qr_buffer = generate_upi_qr()
-        st.sidebar.image(qr_buffer, width=200)
-        st.sidebar.code(
-            "shoukathali.kalathingalpalliyali@federal", language=None
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    # Bottom Plus Button / Attachment Options Expander
+    with st.expander("➕ Click here to attach File, Photo, Voice, or Camera"):
+        col1, col2 = st.columns(2)
+        with col1:
+            uploaded_file = st.file_uploader(
+                "Upload File/Image", type=["jpg", "jpeg", "png", "pdf", "txt"]
+            )
+        with col2:
+            camera_photo = st.camera_input("Take a Photo")
+
+        voice_note = st.audio_input("Record Voice Message")
+
+    prompt = st.chat_input("Type your message here...")
+
+    active_file = uploaded_file or camera_photo
+
+    if prompt or active_file or voice_note:
+        file_to_send = None
+        input_text = prompt if prompt else "Analyze this attachment."
+
+        if active_file:
+            if hasattr(active_file, "type") and active_file.type.startswith(
+                "image/"
+            ):
+                file_to_send = Image.open(active_file)
+            else:
+                file_to_send = active_file.read()
+
+        st.session_state.messages.append(
+            {"role": "user", "content": input_text}
         )
-        st.sidebar.markdown("---")
-        st.sidebar.markdown("**🌍 International Users:**")
-        st.sidebar.link_button(
-            "Pay via PayPal 💵", "https://paypal.me/kpyard"
-        )
-        st.sidebar.markdown("---")
-        st.sidebar.write("📸 **After payment**, send screenshot to:")
-        st.sidebar.write("**WhatsApp:** +91 88487 03120")
-        st.sidebar.write("We'll add your credits within 5 minutes! ⚡")
+        with st.chat_message("user"):
+            st.markdown(input_text)
+            if active_file:
+                if hasattr(active_file, "type") and active_file.type.startswith(
+                    "image/"
+                ):
+                    st.image(active_file, width=200)
 
-    # No credits check
-    if credits <= 0:
-        st.sidebar.error("❌ No credits left!")
-        st.sidebar.markdown("---")
-        st.sidebar.subheader("💳 Recharge Credits")
-        st.sidebar.write("**Price:** ₹100 = 10 Credits")
+        with st.chat_message("assistant"):
+            with st.spinner("⏳ AI is thinking..."):
+                try:
+                    if file_to_send:
+                        response = model.generate_content(
+                            [file_to_send, input_text]
+                        )
+                    else:
+                        response = model.generate_content(input_text)
 
-        st.sidebar.markdown("#### 📱 Scan & Pay")
-        qr_buffer = generate_upi_qr()
-        st.sidebar.image(qr_buffer, width=200)
+                    st.markdown(response.text)
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": response.text}
+                    )
+                except Exception as e:
+                    st.error(f"Error: {e}")
 
-        st.sidebar.code(
-            "shoukathali.kalathingalpalliyali@federal", language=None
-        )
+# ==================== 2. IMAGE GENERATOR ====================
+elif ai_mode == "🎨 Image Generator (1 Credit)":
+    st.title("🎨 AI Image Generator")
+    st.write("Generate stunning images using Replicate (Costs 1 Credit)")
 
-        st.sidebar.markdown("---")
-        st.sidebar.markdown("**🌍 International Users:**")
-        st.sidebar.link_button(
-            "Pay via PayPal 💵", "https://paypal.me/kpyard"
-        )
-
-        st.sidebar.markdown("---")
-        st.sidebar.write("📸 **After payment**, send screenshot to:")
-        st.sidebar.write("**WhatsApp:** +91 88487 03120")
-        st.sidebar.write("We'll add your credits within 5 minutes! ⚡")
-        st.stop()
-
-    # Tabs Setup
-    tab1, tab2, tab3 = st.tabs(
-        ["💬 AI Chat", "🎨 Image Generator", "🎥 Video Generator"]
+    img_prompt = st.text_input(
+        "Enter image prompt:",
+        placeholder="e.g., Futuristic cyberpunk city, 8k resolution",
     )
 
-    # ==================== TAB 1: CHAT ====================
-    with tab1:
-        st.title("🤖 kpspoint AI Assistant")
-        st.write(
-            "ചോദിക്കൂ, ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യൂ, അനലൈസ് ചെയ്യൂ! (സൗജന്യം) | Ask questions, upload images & analyze for FREE!"
-        )
+    if st.button("Generate Image 🖼️"):
+        if not img_prompt.strip():
+            st.warning("Please enter a prompt!")
+        elif credits < 1:
+            st.error("❌ Not enough credits!")
+        else:
+            with st.spinner("⏳ Generating image (takes 10-20 seconds)..."):
+                try:
+                    output = replicate.run(
+                        "stability-ai/sdxl:39ed52f2a78e934b3ba6e2a89f5b1c712de7dfea535525255b1aa35c5565e08b",
+                        input={"prompt": img_prompt.strip()},
+                    )
+                    img_bytes = get_image_bytes(output)
+                    st.image(img_bytes, caption="Generated Image")
+                    deduct_credits(user_email, 1)
+                    st.success("✅ Image generated & 1 credit deducted!")
+                except Exception as e:
+                    st.error(f"Error: {e}")
 
-        if "messages" not in st.session_state:
-            st.session_state.messages = []
+# ==================== 3. VIDEO GENERATOR ====================
+elif ai_mode == "🎥 Video Generator (5 Credits)":
+    st.title("🎥 AI Video Generator")
+    st.write("Generate short cinematic clips (Costs 5 Credits)")
 
-        for message in st.session_state.messages:
-            with st.chat_message(message["role"]):
-                st.markdown(message["content"])
+    video_prompt = st.text_input(
+        "Enter video prompt:",
+        placeholder="e.g., Drone shot of a waterfall in a lush green forest",
+    )
 
-        uploaded_file = st.file_uploader(
-            "Upload an image or file (Optional) | ഒരു ചിത്രമോ ഫയലോ അപ്‌ലോഡ് ചെയ്യുക",
-            type=["jpg", "jpeg", "png", "pdf", "txt"],
-        )
-
-        prompt = st.chat_input(
-            "Type your question here... | നിങ്ങളുടെ ചോദ്യം ഇവിടെ ടൈപ്പ് ചെയ്യുക..."
-        )
-
-        if prompt or uploaded_file:
-            file_to_send = None
-            if uploaded_file:
-                if uploaded_file.type.startswith("image/"):
-                    file_to_send = Image.open(uploaded_file)
-                else:
-                    file_to_send = uploaded_file.read()
-
-            user_text = (
-                prompt
-                if prompt
-                else "Analyze this file/image | ഈ ഫയൽ/ചിത്രം അനലൈസ് ചെയ്യുക"
-            )
-
-            st.session_state.messages.append(
-                {"role": "user", "content": user_text}
-            )
-            with st.chat_message("user"):
-                st.markdown(user_text)
-                if file_to_send and uploaded_file.type.startswith("image/"):
-                    st.image(file_to_send, caption="Uploaded Image")
-
-            with st.chat_message("assistant"):
-                with st.spinner("⏳ AI ചിന്തിക്കുന്നു... | AI is thinking..."):
-                    try:
-                        if file_to_send:
-                            response = model.generate_content(
-                                [file_to_send, user_text]
-                            )
-                        else:
-                            response = model.generate_content(user_text)
-                        st.markdown(response.text)
-                        st.session_state.messages.append(
-                            {"role": "assistant", "content": response.text}
-                        )
-                    except Exception as e:
-                        st.error(f"Error: {e}")
-
-    # ==================== TAB 2: IMAGE GENERATOR ====================
-    with tab2:
-        st.title("🎨 AI Image Generator")
-        st.write(
-            "Generate stunning images just by typing a prompt! (Costs 1 Credit) | ഒരു പ്രോംപ്റ്റ് നൽകി മനോഹരമായ ചിത്രങ്ങൾ ഉണ്ടാക്കുക! (1 ക്രെഡിറ്റ്)"
-        )
-
-        img_prompt = st.text_input(
-            "Enter image description (in English):",
-            placeholder="e.g., A futuristic city with flying cars, cyberpunk style, 8k resolution",
-            key="image_prompt",
-        )
-
-        if st.button("Generate Image 🖼️", key="btn_generate_image"):
-            if not img_prompt.strip():
-                st.warning("Please enter a description!")
-            elif credits < 1:
-                st.error("❌ You need at least 1 credit to generate an image.")
-            else:
-                with st.spinner("⏳ Generating image..."):
-                    try:
-                        output = replicate.run(
-                            "stability-ai/sdxl:39ed52f2a78e934b3ba6e2a89f5b1c712de7dfea535525255b1aa35c5565e08b",
-                            input={"prompt": img_prompt.strip()},
-                        )
-                        st.session_state["generated_img"] = get_image_bytes(
-                            output
-                        )
-                        deduct_credits(user_email, 1)
-                        st.success("✅ Image generated successfully!")
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"Error: {repr(e)}")
-
-        if st.session_state.get("generated_img"):
-            st.image(
-                st.session_state["generated_img"], caption="Generated Image"
-            )
-
-    # ==================== TAB 3: VIDEO GENERATOR ====================
-    with tab3:
-        st.title("🎥 AI Video Generator")
-        st.write(
-            "Generate short cinematic clips and reels! (Costs 5 Credits) | സിനിമാറ്റിക് വീഡിയോകൾ ഉണ്ടാക്കുക! (5 ക്രെഡിറ്റ്)"
-        )
-
-        video_prompt = st.text_input(
-            "Enter video description (in English):",
-            placeholder="e.g., A futuristic car driving through a neon city at night, cinematic lighting, 4k",
-            key="video_prompt_input",
-        )
-
-        if st.button("Generate Video 🎬", key="btn_generate_video"):
-            if not video_prompt.strip():
-                st.warning("Please enter a description!")
-            elif credits < 5:
-                st.error("❌ You need at least 5 credits to generate a video.")
-            else:
-                with st.spinner(
-                    "⏳ Generating video... This may take 1-2 minutes..."
-                ):
-                    try:
-                        output = replicate.run(
-                            "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
-                            input={"prompt": video_prompt.strip()},
-                        )
-                        video_bytes = get_image_bytes(output)
-                        st.success("✅ Video generated successfully!")
-                        st.video(video_bytes)
-                        deduct_credits(user_email, 5)
-                    except Exception as e:
-                        st.error(f"Error: {e}")
-else:
-    st.info("👈 Please enter your email in the sidebar to access the AI Studio.")
+    if st.button("Generate Video 🎬"):
+        if not video_prompt.strip():
+            st.warning("Please enter a prompt!")
+        elif credits < 5:
+            st.error("❌ You need at least 5 credits to generate a video.")
+        else:
+            with st.spinner("⏳ Generating video... This may take 1-2 minutes."):
+                try:
+                    output = replicate.run(
+                        "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
+                        input={"prompt": video_prompt.strip()},
+                    )
+                    video_bytes = get_image_bytes(output)
+                    st.success("✅ Video generated successfully!")
+                    st.video(video_bytes)
+                    deduct_credits(user_email, 5)
+                except Exception as e:
+                    st.error(f"Error: {e}")
