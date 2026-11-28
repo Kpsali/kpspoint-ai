@@ -7,9 +7,35 @@ import replicate
 import streamlit as st
 from supabase import Client, create_client
 
+# --- App Page Config ---
+st.set_page_config(
+    page_title="kpspoint AI Studio", page_icon="🚀", layout="wide"
+)
+
+# --- CUSTOM CSS FOR UI FIXES ---
+st.markdown(
+    """
+    <style>
+        /* 1. Chat input (Typing bar) bottom fix and shape change */
+        .stChatInput {
+            position: fixed;
+            bottom: 20px;
+            background: white;
+            z-index: 100;
+        }
+
+        /* Chat input box border radius */
+        .stChatInput textarea {
+            border-radius: 10px !important;
+        }
+    </style>
+""",
+    unsafe_allow_html=True,
+)
+
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-3.5-flash-lite")
+model = genai.GenerativeModel("gemini-1.5-flash")
 
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
@@ -73,11 +99,7 @@ def get_image_bytes(output):
     return item
 
 
-# --- Main App UI ---
-st.set_page_config(
-    page_title="kpspoint AI Studio", page_icon="🚀", layout="wide"
-)
-
+# --- Sidebar UI: Login & Credits ---
 st.sidebar.title("🔐 Login / Sign Up")
 user_email = st.sidebar.text_input("Enter your email to start:")
 
