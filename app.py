@@ -33,7 +33,7 @@ st.markdown(
             padding: 20px;
             border-radius: 10px;
             border: 1px solid #30363d;
-            margin-bottom: 20px;
+            margin-bottom: 29px;
         }
 
         /* Mobile Responsive adjustments for chat input & overlapping issues */
