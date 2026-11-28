@@ -12,21 +12,82 @@ st.set_page_config(
     page_title="kpspoint AI Studio", page_icon="🚀", layout="wide"
 )
 
-# --- CUSTOM CSS FOR UI FIXES ---
+# --- PREMIUM CUSTOM CSS ---
 st.markdown(
     """
     <style>
-        /* 1. Chat input (Typing bar) bottom fix and shape change */
-        .stChatInput {
-            position: fixed;
-            bottom: 20px;
-            background: white;
-            z-index: 100;
+        /* Global Background & Font Styling */
+        .stApp {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            color: #f8fafc;
         }
 
-        /* Chat input box border radius */
+        /* Sidebar Styling */
+        [data-testid="stSidebar"] {
+            background-color: #090d16;
+            border-right: 1px solid #1e293b;
+        }
+
+        /* Premium Glass Cards */
+        .css-1r6slb0, .stTabs [data-baseweb="tab-panel"] {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Tabs Styling */
+        .stTabs [data-baseweb="tab-list"] {
+            gap: 10px;
+        }
+        .stTabs [data-baseweb="tab"] {
+            background-color: #1e293b;
+            border-radius: 8px;
+            color: white;
+            padding: 10px 20px;
+            font-weight: 600;
+        }
+        .stTabs [aria-selected="true"] {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important;
+        }
+
+        /* FIXED VERTICAL CHAT INPUT BAR AT THE BOTTOM */
+        .stChatInput {
+            position: fixed !important;
+            bottom: 20px !important;
+            left: 50% !important;
+            transform: translateX(-50%) !important;
+            width: 90% !important;
+            max-width: 800px !important;
+            z-index: 999999 !important;
+            background: rgba(15, 23, 42, 0.9) !important;
+            backdrop-filter: blur(12px) !important;
+            border-radius: 14px !important;
+            padding: 5px !important;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37) !important;
+            border: 1px solid rgba(59, 130, 246, 0.3) !important;
+        }
+
         .stChatInput textarea {
+            color: white !important;
             border-radius: 10px !important;
+        }
+
+        /* Buttons Premium Look */
+        .stButton button {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 10px 20px;
+            font-weight: bold;
+            border: none;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+            transition: all 0.3s ease;
+        }
+        .stButton button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(59, 130, 246, 0.6);
         }
     </style>
 """,
@@ -35,7 +96,7 @@ st.markdown(
 
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-3.5-flash-lite")  # Stable model for chat memory
+model = genai.GenerativeModel("gemini-3.5-flash-lite")  # Updated stable memory model
 
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
@@ -100,105 +161,73 @@ def get_image_bytes(output):
 
 
 # --- Sidebar UI: Login & Credits ---
-st.sidebar.title("🔐 Login / Sign Up")
+st.sidebar.title("🔐 KPSPOINT AI")
 user_email = st.sidebar.text_input("Enter your email to start:")
 
 if user_email:
     credits = get_user_credits(user_email)
-    st.sidebar.success(f"Logged in as: {user_email}")
+    st.sidebar.success(f"Logged in: {user_email}")
     st.sidebar.metric("💰 Your Credits", credits)
 
-    # Recharge Button
     st.sidebar.markdown("---")
     if st.sidebar.button("💳 Recharge Credits"):
         st.sidebar.subheader("📱 Scan & Pay")
         qr_buffer = generate_upi_qr()
-        st.sidebar.image(qr_buffer, width=200)
+        st.sidebar.image(qr_buffer, width=180)
         st.sidebar.code(
             "shoukathali.kalathingalpalliyali@federal", language=None
         )
-        st.sidebar.markdown("---")
-        st.sidebar.markdown("**🌍 International Users:**")
         st.sidebar.link_button(
             "Pay via PayPal 💵", "https://paypal.me/kpyard"
         )
-        st.sidebar.markdown("---")
-        st.sidebar.write("📸 **After payment**, send screenshot to:")
-        st.sidebar.write("**WhatsApp:** +91 88487 03120")
-        st.sidebar.write("We'll add your credits within 5 minutes! ⚡")
+        st.sidebar.write("📸 Send screenshot to WhatsApp: +91 88487 03120")
 
-    # No credits check
     if credits <= 0:
-        st.sidebar.error("❌ No credits left!")
-        st.sidebar.markdown("---")
-        st.sidebar.subheader("💳 Recharge Credits")
-        st.sidebar.write("**Price:** ₹100 = 10 Credits")
-
-        st.sidebar.markdown("#### 📱 Scan & Pay")
-        qr_buffer = generate_upi_qr()
-        st.sidebar.image(qr_buffer, width=200)
-
-        st.sidebar.code(
-            "shoukathali.kalathingalpalliyali@federal", language=None
-        )
-
-        st.sidebar.markdown("---")
-        st.sidebar.markdown("**🌍 International Users:**")
-        st.sidebar.link_button(
-            "Pay via PayPal 💵", "https://paypal.me/kpyard"
-        )
-
-        st.sidebar.markdown("---")
-        st.sidebar.write("📸 **After payment**, send screenshot to:")
-        st.sidebar.write("**WhatsApp:** +91 88487 03120")
-        st.sidebar.write("We'll add your credits within 5 minutes! ⚡")
+        st.sidebar.error("❌ No credits left! Please recharge.")
         st.stop()
 
-    # Tabs Setup
+    # --- MAIN TABS ---
     tab1, tab2, tab3 = st.tabs(
-        ["💬 AI Chat", "🎨 Image Generator", "🎥 Video Generator"]
+        ["💬 AI Chat & Files", "🎨 Image Generator", "🎥 Video Generator"]
     )
 
-    # ==================== TAB 1: CHAT WITH MEMORY ====================
+    # ==================== TAB 1: CHAT WITH MEMORY & FILE UPLOAD ====================
     with tab1:
-        st.title("🤖 kpspoint AI Assistant")
+        st.markdown("### 🤖 Advanced AI Assistant (Memory Enabled)")
         st.write(
-            "ചോദിക്കൂ, ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യൂ, അനലൈസ് ചെയ്യൂ! (Memory Enabled) | Ask questions, upload images & analyze!"
+            "ചോദിക്കൂ, ഫയലുകൾ/ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്ത് വിശകലനം ചെയ്യൂ! | Ask, upload files & chat with complete memory."
         )
 
-        # Initialize session state for messages and Gemini chat history
+        # Session State Initialization
         if "messages" not in st.session_state:
             st.session_state.messages = []
 
-        if "gemini_history" not in st.session_state:
-            st.session_state.gemini_history = []
-
-        # Create chat session with history memory
-        chat = model.start_chat(
-            history=st.session_state.get("gemini_raw_history", [])
-        )
         if "gemini_raw_history" not in st.session_state:
             st.session_state.gemini_raw_history = []
 
-        # Display previous messages
+        # Gemini Chat Session with Memory
+        chat = model.start_chat(history=st.session_state.gemini_raw_history)
+
+        # Display Chat History
         for message in st.session_state.messages:
             with st.chat_message(message["role"]):
                 st.markdown(message["content"])
                 if "image" in message and message["image"]:
-                    st.image(message["image"], caption="Uploaded Image")
+                    st.image(message["image"], width=300)
 
+        # File Upload Option inside Chat Tab
         uploaded_file = st.file_uploader(
-            "Upload an image or file (Optional) | ഒരു ചിത്രമോ ഫയലോ അപ്‌ലോഡ് ചെയ്യുക",
+            "📎 Upload File / Image for Analysis",
             type=["jpg", "jpeg", "png", "pdf", "txt"],
         )
 
-        prompt = st.chat_input(
-            "Type your question here... | നിങ്ങളുടെ ചോദ്യം ഇവിടെ ടൈപ്പ് ചെയ്യുക..."
-        )
+        # Chat Input Bar (Sticky at Bottom)
+        prompt = st.chat_input("Type your message here...")
 
         if prompt or uploaded_file:
             file_to_send = None
             img_to_display = None
+
             if uploaded_file:
                 if uploaded_file.type.startswith("image/"):
                     file_to_send = Image.open(uploaded_file)
@@ -209,22 +238,22 @@ if user_email:
             user_text = (
                 prompt
                 if prompt
-                else "Analyze this file/image | ഈ ഫയൽ/ചിത്രം അനലൈസ് ചെയ്യുക"
+                else "Analyze this attached file/image. | ഈ ഫയൽ/ചിത്രം പരിശോധിക്കുക."
             )
 
-            # Append user message to UI state
+            # Append & Display User Message
             st.session_state.messages.append(
                 {"role": "user", "content": user_text, "image": img_to_display}
             )
             with st.chat_message("user"):
                 st.markdown(user_text)
                 if img_to_display:
-                    st.image(img_to_display, caption="Uploaded Image")
+                    st.image(img_to_display, width=300)
 
+            # Generate AI Response
             with st.chat_message("assistant"):
-                with st.spinner("⏳ AI ചിന്തിക്കുന്നു... | AI is thinking..."):
+                with st.spinner("✨ AI is thinking..."):
                     try:
-                        # Send message to Gemini with memory retention
                         if file_to_send:
                             response = chat.send_message(
                                 [file_to_send, user_text]
@@ -234,12 +263,10 @@ if user_email:
 
                         st.markdown(response.text)
 
-                        # Append assistant message to UI state
+                        # Save Assistant Message & Update Raw History for Memory
                         st.session_state.messages.append(
                             {"role": "model", "content": response.text}
                         )
-
-                        # Update raw history for memory
                         st.session_state.gemini_raw_history = chat.history
 
                     except Exception as e:
@@ -247,24 +274,23 @@ if user_email:
 
     # ==================== TAB 2: IMAGE GENERATOR ====================
     with tab2:
-        st.title("🎨 AI Image Generator")
+        st.markdown("### 🎨 AI Image Studio")
         st.write(
-            "Generate stunning images just by typing a prompt! (Costs 1 Credit)"
+            "Transform your imagination into breathtaking images. (Cost: 1 Credit)"
         )
 
         img_prompt = st.text_input(
-            "Enter image description (in English):",
-            placeholder="e.g., A futuristic city with flying cars, cyberpunk style, 8k resolution",
-            key="image_prompt",
+            "Enter image prompt:",
+            placeholder="e.g., A futuristic cyberpunk city at night, highly detailed, 4k",
         )
 
-        if st.button("Generate Image 🖼️", key="btn_generate_image"):
+        if st.button("Generate Image 🖼️"):
             if not img_prompt.strip():
-                st.warning("Please enter a description!")
+                st.warning("Please enter a prompt.")
             elif credits < 1:
-                st.error("❌ You need at least 1 credit to generate an image.")
+                st.error("❌ Not enough credits!")
             else:
-                with st.spinner("⏳ Generating image..."):
+                with st.spinner("🎨 Creating your masterpiece..."):
                     try:
                         output = replicate.run(
                             "stability-ai/sdxl:39ed52f2a78e934b3ba6e2a89f5b1c712de7dfea535525255b1aa35c5565e08b",
@@ -277,34 +303,33 @@ if user_email:
                         st.success("✅ Image generated successfully!")
                         st.rerun()
                     except Exception as e:
-                        st.error(f"Error: {repr(e)}")
+                        st.error(f"Error: {e}")
 
         if st.session_state.get("generated_img"):
             st.image(
-                st.session_state["generated_img"], caption="Generated Image"
+                st.session_state["generated_img"],
+                caption="Generated Artwork",
+                use_container_width=True,
             )
 
     # ==================== TAB 3: VIDEO GENERATOR ====================
     with tab3:
-        st.title("🎥 AI Video Generator")
-        st.write(
-            "Generate short cinematic clips and reels! (Costs 5 Credits)"
-        )
+        st.markdown("### 🎥 AI Video Studio")
+        st.write("Generate cinematic AI video clips. (Cost: 5 Credits)")
 
         video_prompt = st.text_input(
-            "Enter video description (in English):",
-            placeholder="e.g., A futuristic car driving through a neon city at night, cinematic lighting, 4k",
-            key="video_prompt_input",
+            "Enter video prompt:",
+            placeholder="e.g., Drone shot of a lush green valley with waterfalls, cinematic",
         )
 
-        if st.button("Generate Video 🎬", key="btn_generate_video"):
+        if st.button("Generate Video 🎬"):
             if not video_prompt.strip():
-                st.warning("Please enter a description!")
+                st.warning("Please enter a prompt.")
             elif credits < 5:
-                st.error("❌ You need at least 5 credits to generate a video.")
+                st.error("❌ You need at least 5 credits!")
             else:
                 with st.spinner(
-                    "⏳ Generating video... This may take 1-2 minutes..."
+                    "⏳ Generating video... This might take 1-2 minutes."
                 ):
                     try:
                         output = replicate.run(
@@ -318,4 +343,6 @@ if user_email:
                     except Exception as e:
                         st.error(f"Error: {e}")
 else:
-    st.info("👈 Please enter your email in the sidebar to access the AI Studio.")
+    st.info(
+        "👈 Please enter your email in the sidebar to unlock the Premium AI Studio."
+    )
