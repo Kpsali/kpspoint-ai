@@ -36,7 +36,7 @@ st.markdown(
             width: 90% !important;
             max-width: 800px !important;
             z-index: 999999 !important;
-        }
+        
         footer {{ visibility: hidden; }}
         .main .block-container {{
             padding-bottom: 160px !important;
