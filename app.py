@@ -133,7 +133,7 @@ st.sidebar.title("🔐 KPSPOINT AI")
 
 # --- LOGO UPLOAD / DISPLAY (Sidebar) ---
 # നിങ്ങളുടെ ലോഗോയുടെ ലിങ്ക് ഇവിടെ നൽകാം അല്ലെങ്കിൽ ലോക്കൽ ഫയൽ ഉപയോഗിക്കാം
-logo_url = "https://via.placeholder.com/150"  # നിങ്ങളുടെ ലോഗോ ലിങ്ക് ഇവിടെ മാറ്റുക
+logo_url = "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500"  # നിങ്ങളുടെ ലോഗോ ലിങ്ക് ഇവിടെ മാറ്റുക
 st.sidebar.image(logo_url, width=120, caption="KPSPOINT Studio")
 
 user_email = st.sidebar.text_input("Enter your email to start:")
