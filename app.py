@@ -47,7 +47,7 @@ st.markdown(
         }
 
         /* Mobile Responsive adjustments for chat input & overlapping issues */
-        @media screen and (max-width: 778px) {
+        @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
                 bottom: 15px !important;
