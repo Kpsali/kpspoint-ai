@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive & Fixed Chat Input Style
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style (Fixed Streamlit Icon overlap issue)
 st.markdown(
     """
     <style>
@@ -21,8 +21,11 @@ st.markdown(
             background-color: #0e1117;
             color: #ffffff;
         }
-        #MainMenu {visibility: visible;}
-        footer {visibility: hidden;}
+
+        /* Ensure Streamlit header/menu elements don't get messed up */
+        header[data-testid="stHeader"] {
+            background: transparent !important;
+        }
 
         /* Premium card styling */
         .card {
@@ -33,16 +36,20 @@ st.markdown(
             margin-bottom: 20px;
         }
 
-        /* Mobile Responsive adjustments for chat input */
+        /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
-                bottom: 0px !important;
-                left: 0px !important;
-                right: 0px !important;
-                padding: 10px !important;
+                bottom: 10px !important;
+                left: 10px !important;
+                right: 10px !important;
+                padding: 0px !important;
                 background-color: #0e1117 !important;
-                z-index: 999999;
+                z-index: 999999 !important;
+            }
+            /* Add padding at the bottom of chat container so text isn't hidden behind input */
+            .main .block-container {
+                padding-bottom: 90px;
             }
         }
     </style>
@@ -195,31 +202,20 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # Attachment Options Expander (Mobile friendly file/photo upload)
-    with st.expander("➕ Attach File, Photo or Camera"):
-        col1, col2 = st.columns(2)
-        with col1:
-            uploaded_file = st.file_uploader(
-                "Upload File/Image", type=["jpg", "jpeg", "png", "pdf", "txt"]
-            )
-        with col2:
-            camera_photo = st.camera_input("Take a Photo")
+    # Camera Only Attachment Expander
+    with st.expander("📷 Take a Photo"):
+        camera_photo = st.camera_input("Capture using Camera")
 
     prompt = st.chat_input("Type your message here...")
 
-    active_file = uploaded_file or camera_photo
+    active_file = camera_photo
 
     if prompt or active_file:
         file_to_send = None
-        input_text = prompt if prompt else "Analyze this attachment."
+        input_text = prompt if prompt else "Analyze this photo."
 
         if active_file:
-            if hasattr(active_file, "type") and active_file.type.startswith(
-                "image/"
-            ):
-                file_to_send = Image.open(active_file)
-            else:
-                file_to_send = active_file.read()
+            file_to_send = Image.open(active_file)
 
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
@@ -227,10 +223,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message("user"):
             st.markdown(input_text)
             if active_file:
-                if hasattr(active_file, "type") and active_file.type.startswith(
-                    "image/"
-                ):
-                    st.image(active_file, width=200)
+                st.image(active_file, width=200)
 
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
