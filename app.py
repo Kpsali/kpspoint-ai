@@ -36,20 +36,25 @@ st.markdown(
             margin-bottom: 20px;
         }
 
+        /* Hide default file uploader ugly labels if needed */
+        .uploadedFile {
+            background-color: #1e212b;
+        }
+
         /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
                 bottom: 10px !important;
                 left: 10px !important;
-                right: 10px !important;
+                right: 10px !important.
                 padding: 0px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
             /* Add padding at the bottom of chat container so text isn't hidden behind input */
             .main .block-container {
-                padding-bottom: 90px;
+                padding-bottom: 110px;
             }
         }
     </style>
@@ -202,20 +207,51 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # Camera Only Attachment Expander
-    with st.expander("📷 Take a Photo"):
-        camera_photo = st.camera_input("Capture using Camera")
+    # --- Integrated Attachment Options Toolbar (Above Chat Input) ---
+    with st.container():
+        col1, col2, col3 = st.columns([2, 2, 1])
 
-    prompt = st.chat_input("Type your message here...")
+        with col1:
+            uploaded_file = st.file_uploader(
+                "Upload Image/File",
+                type=["png", "jpg", "jpeg", "pdf", "txt"],
+                label_visibility="collapsed",
+            )
+        with col2:
+            use_camera = st.toggle("📷 Use Camera", value=False)
 
-    active_file = camera_photo
+        camera_photo = None
+        if use_camera:
+            camera_photo = st.camera_input("Capture photo")
+
+    # Voice Input simulation or Speech recognition prompt helper using HTML/JS Streamlit component trick
+    voice_text = ""
+    st.markdown(
+        """
+        <div style="font-size: 12px; color: #8b949e; margin-bottom: 5px;">
+            💡 Tip: You can upload images/files, snap a live photo, or type/speak your message below.
+        </div>
+    """,
+        unsafe_allow_html=True,
+    )
+
+    prompt = st.chat_input("Ask AI anything...")
+
+    # Determine active attached file source
+    active_file = uploaded_file if uploaded_file else camera_photo
 
     if prompt or active_file:
         file_to_send = None
-        input_text = prompt if prompt else "Analyze this photo."
+        input_text = prompt if prompt else "Analyze this attachment."
 
         if active_file:
-            file_to_send = Image.open(active_file)
+            if isinstance(active_file, Image.Image):
+                file_to_send = active_file
+            else:
+                try:
+                    file_to_send = Image.open(active_file)
+                except Exception:
+                    file_to_send = active_file  # Non-image files if supported by model
 
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
@@ -223,7 +259,12 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message("user"):
             st.markdown(input_text)
             if active_file:
-                st.image(active_file, width=200)
+                try:
+                    st.image(active_file, width=200)
+                except Exception:
+                    st.write(
+                        f"📎 Attached File: {getattr(active_file, 'name', 'File')}"
+                    )
 
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
