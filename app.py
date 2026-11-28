@@ -1,4 +1,3 @@
-
 import io
 import os
 import google.generativeai as genai
@@ -49,7 +48,7 @@ st.markdown(
             z-index: 999999 !important;
         }
         .main .block-container {
-            padding-bottom: 120px !important;
+            padding-bottom: 140px !important;
         }
         .stButton button {
             background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
@@ -77,7 +76,7 @@ supabase: Client = create_client(url, key)
 
 # --- Helper Functions ---
 def generate_upi_qr():
-    upi_id = "shoukathali.kalathingalpalliyali@federal"  #
+    upi_id = "shoukathali.kalathingalpalliyali@federal"
     payee_name = "KPSPOINT"
     amount = "100"
     note = "10 Credits"
@@ -135,9 +134,8 @@ def get_image_bytes(output):
 # --- Sidebar ---
 st.sidebar.title("🔐 KPSPOINT AI")
 
-# --- LOGO UPLOAD / DISPLAY (Sidebar) ---
-# നിങ്ങളുടെ ലോഗോയുടെ ലിങ്ക് ഇവിടെ നൽകാം അല്ലെങ്കിൽ ലോക്കൽ ഫയൽ ഉപയോഗിക്കാം
-logo_url = "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500"  # നിങ്ങളുടെ ലോഗോ ലിങ്ക് ഇവിടെ മാറ്റുക
+# --- LOGO DISPLAY (Sidebar) ---
+logo_url = "https://via.placeholder.com/150"
 st.sidebar.image(logo_url, width=120, caption="KPSPOINT Studio")
 
 user_email = st.sidebar.text_input("Enter your email to start:")
@@ -149,6 +147,9 @@ if user_email:
 
     if credits <= 0:
         st.sidebar.error("❌ No credits left!")
+        st.sidebar.subheader("📱 Scan & Pay")
+        st.sidebar.image(generate_upi_qr(), width=180)
+        st.sidebar.code("shoukathali.kalathingalpalliyali@federal", language=None)
         st.stop()
 
     tab1, tab2, tab3 = st.tabs(
@@ -157,7 +158,7 @@ if user_email:
 
     # ==================== TAB 1: CHAT WITH TOOLS ====================
     with tab1:
-        st.markdown("### 🤖 Advanced AI Assistant")
+        st.markdown("### 🤖 Advanced AI Assistant & Studio")
 
         if "messages" not in st.session_state:
             st.session_state.messages = []
@@ -175,15 +176,14 @@ if user_email:
                 if "image" in message and message["image"]:
                     st.image(message["image"], width=300)
 
-        # --- TOOLKIT EXPANDER (Plus Menu for Camera, Uploads, Web Search, Library) ---
-        with st.expander("➕ Toolkit (Image/File Upload, Camera, Voice, Web Search & Library)", expanded=False):
+        # --- BOTTOM TOOLKIT (Plus Menu near Chat Bar for all functions) ---
+        with st.expander("➕ Bottom Toolkit (Image/File Upload, Camera, Voice, Web Search & Library)", expanded=False):
             col1, col2 = st.columns(2)
 
             with col1:
                 uploaded_image = st.file_uploader("🖼️ Upload Image", type=["jpg", "jpeg", "png"])
                 uploaded_file = st.file_uploader("📁 Upload File", type=["pdf", "txt", "docx"])
 
-                # Camera only triggers when permission checkbox is enabled
                 enable_cam = st.checkbox("📸 Enable Camera Permission")
                 camera_image = None
                 if enable_cam:
@@ -200,7 +200,6 @@ if user_email:
                     else:
                         st.warning("No message to save.")
 
-                # Voice Input Option inside Toolkit
                 audio_data = st.audio_input("🎙️ Voice Input (Record)")
 
         # Determine active file input
@@ -215,6 +214,8 @@ if user_email:
             display_img = active_file
         elif uploaded_file:
             active_file = uploaded_file.read()
+        elif audio_data:
+            active_file = audio_data.read()
 
         # Chat Input (Sticky at Bottom)
         prompt = st.chat_input("Type your message here...")
@@ -236,12 +237,16 @@ if user_email:
                 st.markdown(user_text)
                 if display_img:
                     st.image(display_img, width=300)
+                if audio_data:
+                    st.audio(audio_data)
 
             with st.chat_message("assistant"):
                 with st.spinner("✨ AI is thinking..."):
                     try:
-                        if active_file:
+                        if active_file and not audio_data:
                             response = chat.send_message([active_file, user_text])
+                        elif audio_data:
+                            response = chat.send_message([{"mime_type": "audio/wav", "data": active_file}, user_text])
                         else:
                             response = chat.send_message(user_text)
 
