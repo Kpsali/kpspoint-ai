@@ -51,8 +51,8 @@ st.markdown(
             .stChatInput {
                 position: fixed !important;
                 bottom: 15px !important;
-                left: 10px !important;
-                right: 10px !important;
+                left: 5px !important;
+                right: 5px !important;
                 padding: 25px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
