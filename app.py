@@ -1,3 +1,4 @@
+
 import io
 import os
 import google.generativeai as genai
@@ -12,7 +13,7 @@ st.set_page_config(
     page_title="kpspoint AI Studio", page_icon="🚀", layout="wide"
 )
 
-# --- PREMIUM CUSTOM CSS ---
+# --- PREMIUM CUSTOM CSS & MOBILE OVERLAP FIX ---
 st.markdown(
     """
     <style>
@@ -37,14 +38,18 @@ st.markdown(
         .stTabs [aria-selected="true"] {
             background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important;
         }
+        /* Fixed Bottom Chat Input & Padding to prevent overlap on mobile */
         .stChatInput {
             position: fixed !important;
-            bottom: 20px !important;
+            bottom: 15px !important;
             left: 50% !important;
             transform: translateX(-50%) !important;
-            width: 90% !important;
+            width: 92% !important;
             max-width: 800px !important;
             z-index: 999999 !important;
+        }
+        .main .block-container {
+            padding-bottom: 120px !important;
         }
         .stButton button {
             background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
@@ -125,6 +130,12 @@ def get_image_bytes(output):
 
 # --- Sidebar ---
 st.sidebar.title("🔐 KPSPOINT AI")
+
+# --- LOGO UPLOAD / DISPLAY (Sidebar) ---
+# നിങ്ങളുടെ ലോഗോയുടെ ലിങ്ക് ഇവിടെ നൽകാം അല്ലെങ്കിൽ ലോക്കൽ ഫയൽ ഉപയോഗിക്കാം
+logo_url = "https://via.placeholder.com/150"  # നിങ്ങളുടെ ലോഗോ ലിങ്ക് ഇവിടെ മാറ്റുക
+st.sidebar.image(logo_url, width=120, caption="KPSPOINT Studio")
+
 user_email = st.sidebar.text_input("Enter your email to start:")
 
 if user_email:
@@ -142,7 +153,7 @@ if user_email:
 
     # ==================== TAB 1: CHAT WITH TOOLS ====================
     with tab1:
-        st.markdown("### 🤖 Advanced AI Assistant with Toolkit")
+        st.markdown("### 🤖 Advanced AI Assistant")
 
         if "messages" not in st.session_state:
             st.session_state.messages = []
@@ -160,29 +171,33 @@ if user_email:
                 if "image" in message and message["image"]:
                     st.image(message["image"], width=300)
 
-        # --- PLUS BUTTON TOOLKIT CONTAINER ---
-        with st.expander("➕ Click here for Plus Toolkit (Upload, Camera, Web Search, Library & Upgrade)", expanded=False):
-            col1, col2, col3 = st.columns(3)
+        # --- TOOLKIT EXPANDER (Plus Menu for Camera, Uploads, Web Search, Library) ---
+        with st.expander("➕ Toolkit (Image/File Upload, Camera, Voice, Web Search & Library)", expanded=False):
+            col1, col2 = st.columns(2)
 
             with col1:
                 uploaded_image = st.file_uploader("🖼️ Upload Image", type=["jpg", "jpeg", "png"])
-                camera_image = st.camera_input("📸 Take Photo")
+                uploaded_file = st.file_uploader("📁 Upload File", type=["pdf", "txt", "docx"])
+
+                # Camera only triggers when permission checkbox is enabled
+                enable_cam = st.checkbox("📸 Enable Camera Permission")
+                camera_image = None
+                if enable_cam:
+                    camera_image = st.camera_input("Take a photo")
 
             with col2:
-                uploaded_file = st.file_uploader("📁 Upload File", type=["pdf", "txt", "docx"])
-                web_search_enabled = st.checkbox("🌐 Enable Web Search Mode")
+                web_search_enabled = st.checkbox("🌐 Enable Web Search")
 
-            with col3:
-                if st.button("⭐ Add Last Response to Library"):
+                if st.button("⭐ Add Last Answer to Library"):
                     if st.session_state.messages:
                         last_msg = st.session_state.messages[-1]["content"]
                         st.session_state.library.append(last_msg)
-                        st.success("Added to Library! 📚")
+                        st.success("Saved to Library! 📚")
                     else:
                         st.warning("No message to save.")
 
-                if st.button("🚀 Upgrade / Add Credits"):
-                    st.info("Scan QR in sidebar or contact WhatsApp +91 88487 03120")
+                # Voice Input Option inside Toolkit
+                audio_data = st.audio_input("🎙️ Voice Input (Record)")
 
         # Determine active file input
         active_file = None
@@ -200,12 +215,14 @@ if user_email:
         # Chat Input (Sticky at Bottom)
         prompt = st.chat_input("Type your message here...")
 
-        if prompt or active_file:
-            user_text = prompt if prompt else "Analyze this image/file."
+        if prompt or active_file or audio_data:
+            user_text = prompt if prompt else "Analyze this attachment."
 
-            # If web search is enabled, append context
-            if 'web_search_enabled' in locals() and web_search_enabled:
-                user_text = f"[Web Search Enabled] {user_text}"
+            if audio_data:
+                user_text = "[Voice Input Audio Attached] " + user_text
+
+            if web_search_enabled:
+                user_text = f"[Web Search Active] {user_text}"
 
             st.session_state.messages.append(
                 {"role": "user", "content": user_text, "image": display_img}
@@ -232,19 +249,19 @@ if user_email:
                     except Exception as e:
                         st.error(f"Error: {e}")
 
-        # Display Saved Library in Sidebar or Expandable section
+        # Display Saved Library in Sidebar
         if st.session_state.library:
             with st.sidebar.expander("📚 Saved Library"):
                 for idx, item in enumerate(st.session_state.library):
-                    st.write(f"{idx+1}. {item[:50]}...")
+                    st.write(f"{idx+1}. {item[:40]}...")
 
     # ==================== TAB 2: IMAGE GENERATOR ====================
     with tab2:
         st.markdown("### 🎨 AI Image Studio")
-        img_prompt = st.text_input("Enter image prompt:")
-        if st.button("Generate Image 🖼️"):
+        img_prompt = st.text_input("Enter image prompt (English):", key="img_prt")
+        if st.button("Generate Image 🖼️", key="btn_img"):
             if img_prompt and credits >= 1:
-                with st.spinner("Generating..."):
+                with st.spinner("Generating image..."):
                     output = replicate.run(
                         "stability-ai/sdxl:39ed52f2a78e934b3ba6e2a89f5b1c712de7dfea535525255b1aa35c5565e08b",
                         input={"prompt": img_prompt},
@@ -259,10 +276,10 @@ if user_email:
     # ==================== TAB 3: VIDEO GENERATOR ====================
     with tab3:
         st.markdown("### 🎥 AI Video Studio")
-        video_prompt = st.text_input("Enter video prompt:")
-        if st.button("Generate Video 🎬"):
+        video_prompt = st.text_input("Enter video prompt (English):", key="vid_prt")
+        if st.button("Generate Video 🎬", key="btn_vid"):
             if video_prompt and credits >= 5:
-                with st.spinner("Generating video... (1-2 mins)"):
+                with st.spinner("Generating video... (Takes 1-2 mins)"):
                     output = replicate.run(
                         "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
                         input={"prompt": video_prompt},
