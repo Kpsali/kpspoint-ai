@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive & Fixed Chat Input Style (Fixed Streamlit Icon overlap issue)
+# Custom CSS for Mobile Responsive, Voice button & Fixed Chat Input Style
 st.markdown(
     """
     <style>
@@ -31,30 +31,35 @@ st.markdown(
         .card {
             background: #1e212b;
             padding: 20px;
-            border-radius: 10px;
+            border-radius: 12px;
             border: 1px solid #30363d;
             margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
         }
 
-        /* Hide default file uploader ugly labels if needed */
-        .uploadedFile {
-            background-color: #1e212b;
+        /* Custom styling for Voice button simulation container */
+        .voice-box {
+            background: #161b22;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #30363d;
+            margin-bottom: 10px;
         }
 
         /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
-                bottom: 10px !important;
+                bottom: 15px !important;
                 left: 10px !important;
-                right: 10px !important.
+                right: 10px !important;
                 padding: 0px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
-            /* Add padding at the bottom of chat container so text isn't hidden behind input */
+            /* Extra bottom padding so chat text and input don't hide behind Streamlit floating footer/icons */
             .main .block-container {
-                padding-bottom: 110px;
+                padding-bottom: 130px !important;
             }
         }
     </style>
@@ -132,7 +137,7 @@ def get_image_bytes(output):
 with st.sidebar:
     st.image(
         "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
-        width=200,
+        width=180,
     )
     st.title("KPSPOINT AI")
     st.markdown("---")
@@ -152,7 +157,7 @@ with st.sidebar:
         # UPI QR Code
         st.markdown("#### 📱 UPI Scan & Pay")
         qr_buffer = generate_upi_qr()
-        st.image(qr_buffer, width=180)
+        st.image(qr_buffer, width=160)
         st.code("shoukathali.kalathingalpalliyali@federal", language=None)
 
         st.markdown("---")
@@ -198,7 +203,7 @@ st.markdown("---")
 
 # ==================== 1. AI CHAT & FILE ANALYZER ====================
 if ai_mode == "💬 AI Chat & File Analyzer":
-    st.title("🤖 AI Assistant")
+    st.title("🤖 AI Assistant & Voice Chat")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
@@ -207,9 +212,9 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # --- Integrated Attachment Options Toolbar (Above Chat Input) ---
+    # --- Attachment Options & Voice Chat Component ---
     with st.container():
-        col1, col2, col3 = st.columns([2, 2, 1])
+        col1, col2 = st.columns([1, 1])
 
         with col1:
             uploaded_file = st.file_uploader(
@@ -224,13 +229,54 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         if use_camera:
             camera_photo = st.camera_input("Capture photo")
 
-    # Voice Input simulation or Speech recognition prompt helper using HTML/JS Streamlit component trick
-    voice_text = ""
+    # Native JavaScript Voice-to-Text Speech Recognition Widget
     st.markdown(
         """
-        <div style="font-size: 12px; color: #8b949e; margin-bottom: 5px;">
-            💡 Tip: You can upload images/files, snap a live photo, or type/speak your message below.
+        <div class="voice-box">
+            <p style="font-size: 13px; margin-bottom: 5px; color: #8b949e;">🎙️ <b>Voice Chat Feature:</b> Click the button below to speak your prompt.</p>
+            <button onclick="startVoiceRecognition()" style="background-color: #238636; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold;">🎤 Start Speaking</button>
+            <span id="voiceStatus" style="margin-left: 10px; font-size: 13px; color: #58a6ff;"></span>
+            <input type="text" id="voiceOutput" placeholder="Spoken text will appear here..." style="width: 100%; margin-top: 8px; background: #0d1117; border: 1px solid #30363d; color: white; padding: 6px; border-radius: 4px;" readonly/>
         </div>
+
+        <script>
+            function startVoiceRecognition() {
+                const statusEl = document.getElementById('voiceStatus');
+                const outputEl = document.getElementById('voiceOutput');
+
+                if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                    alert('Speech Recognition is not supported in this browser. Try Chrome or Safari.');
+                    return;
+                }
+
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                const recognition = new SpeechRecognition();
+
+                recognition.lang = 'en-US'; // You can change to 'ml-IN' for Malayalam if supported
+                recognition.interimResults = false;
+                recognition.maxAlternatives = 1;
+
+                statusEl.innerText = "Listening... Speak now!";
+
+                recognition.onresult = function(event) {
+                    const speechResult = event.results[0][0].transcript;
+                    outputEl.value = speechResult;
+                    statusEl.innerText = "Captured! Copy text or paste to chat input.";
+                };
+
+                recognition.onerror = function(event) {
+                    statusEl.innerText = "Error occurred in recognition: " + event.error;
+                };
+
+                recognition.onend = function() {
+                    if(statusEl.innerText.includes("Listening")) {
+                        statusEl.innerText = "Stopped listening.";
+                    }
+                };
+
+                recognition.start();
+            }
+        </script>
     """,
         unsafe_allow_html=True,
     )
@@ -251,7 +297,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 try:
                     file_to_send = Image.open(active_file)
                 except Exception:
-                    file_to_send = active_file  # Non-image files if supported by model
+                    file_to_send = active_file
 
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
