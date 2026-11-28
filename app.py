@@ -7,78 +7,45 @@ import replicate
 import streamlit as st
 from supabase import Client, create_client
 
-    <!-- Camera Button (Requests Permission) -->
-    <button class="action-btn" onclick="openCamera()" title="Camera">📷</button>
+# --- Page Configuration & Styling (Premium Look & Hide Streamlit Elements) ---
+st.set_page_config(
+    page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
+)
 
-    <!-- Typing Input -->
-    <input type="text" class="chat-input" id="userInput" placeholder="Type a message...">
-
-    <!-- Voice Mic Button (Appears/Active when needed) -->
-    <button class="action-btn" id="micBtn" onclick="startVoice()" title="Voice Mic" style="display:none;">🎤</button>
-
-    <!-- Send Button -->
-    <button class="action-btn" onclick="sendMessage()" title="Send">📤</button>
-</div>
-
-<!-- Hidden Video element for Camera -->
-<div id="cameraContainer" style="display:none; text-align:center; margin-top:10px;">
-    <video id="video" width="100%" autoplay playsinline style="border-radius:10px; max-height: 300px;"></video>
-    <button onclick="closeCamera()" style="margin-top:5px; background:red; color:white; border:none; padding:5px 10px; border-radius:5px;">Close Camera</button>
-</div>
-
-<script>
-    // Plus button click cheythal Mic button toggle cheyyan (or options kaanikkan)
-    function toggleMenu() {
-        var mic = document.getElementById('micBtn');
-        if (mic.style.display === 'none') {
-            mic.style.display = 'block';
-        } else {
-            mic.style.display = 'none';
+# Custom CSS for Premium Look & UI adjustments
+st.markdown(
+    """
+    <style>
+        /* Main background & Font */
+        .stApp {
+            background-color: #0e1117;
+            color: #ffffff;
         }
-    }
+        /* Hide default streamlit footer/header elements if needed */
+        #MainMenu {visibility: visible;}
+        footer {visibility: hidden;}
 
-    // Camera Permission and Opening
-    function openCamera() {
-        var container = document.getElementById('cameraContainer');
-        var video = document.getElementById('video');
-        container.style.display = 'block';
-
-        // Browser permission chodikkum
-        navigator.mediaDevices.getUserMedia({ video: true })
-            .then(function(stream) {
-                video.srcObject = stream;
-            })
-            .catch(function(err) {
-                alert("Camera permission denied or not available!");
-                container.style.display = 'none';
-            });
-    }
-
-    // Close Camera
-    function closeCamera() {
-        var container = document.getElementById('cameraContainer');
-        var video = document.getElementById('video');
-        var stream = video.srcObject;
-        if (stream) {
-            var tracks = stream.getTracks();
-            tracks.forEach(track => track.stop());
+        /* Premium card styling */
+        .card {
+            background: #1e212b;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #30363d;
+            margin-bottom: 20px;
         }
-        container.style.display = 'none';
-    }
 
-    // Voice Mic function
-    function startVoice() {
-        alert("Voice recording activated! (Speech Recognition can be integrated here)");
-    }
-
-    function sendMessage() {
-        var text = document.getElementById('userInput').value;
-        if(text.trim() !== "") {
-            alert("Message sent: " + text);
-            document.getElementById('userInput').value = "";
+        /* Custom input bar adjustments */
+        .stChatInput {
+            position: fixed;
+            bottom: 0;
+            background: #0e1117;
+            padding-bottom: 20px;
         }
-    }
-</script>
+    </style>
+""",
+    unsafe_allow_html=True,
+)
+
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 model = genai.GenerativeModel("gemini-3.5-flash-lite")
