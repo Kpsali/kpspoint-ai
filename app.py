@@ -97,7 +97,7 @@ st.markdown(
 
         /* ചാറ്റ് ബോക്സിന് താഴെ സ്ഥലം നൽകുക */
         .main .block-container {
-            padding-bottom: 120px;
+            padding-bottom: 20px;
         }
     </style>
 """,
