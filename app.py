@@ -57,7 +57,6 @@ st.markdown(
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
-            /* Extra bottom padding so chat text and input don't hide behind Streamlit floating footer/icons */
             .main .block-container {
                 padding-bottom: 130px !important;
             }
@@ -69,6 +68,7 @@ st.markdown(
 
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+# Using gemini-1.5-flash as it's the standard stable model for chat & history
 model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
@@ -202,12 +202,14 @@ ai_mode = st.radio(
 st.markdown("---")
 
 # ==================== 1. AI CHAT & FILE ANALYZER ====================
-if ai_mode == "💬 AI Chat & File Analyzer":
+if ai_mode == "💬 AI CHAT & File Analyzer":
     st.title("🤖 AI Assistant & Voice Chat")
 
+    # 1. സെഷൻ സ്റ്റേറ്റിൽ ചാറ്റ് ഹിസ്റ്ററി ഇല്ലെങ്കിൽ തുടങ്ങുക
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
+    # 2. പഴയ മെസ്സേജുകൾ സ്ക്രീനിൽ കാണിക്കുക
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
@@ -252,7 +254,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
                 const recognition = new SpeechRecognition();
 
-                recognition.lang = 'en-US'; // You can change to 'ml-IN' for Malayalam if supported
+                recognition.lang = 'en-US';
                 recognition.interimResults = false;
                 recognition.maxAlternatives = 1;
 
@@ -281,15 +283,14 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         unsafe_allow_html=True,
     )
 
+    # 3. യൂസർ പുതിയ ചോദ്യം ചോദിക്കുമ്പോൾ
     prompt = st.chat_input("Ask AI anything...")
-
-    # Determine active attached file source
     active_file = uploaded_file if uploaded_file else camera_photo
 
     if prompt or active_file:
-        file_to_send = None
         input_text = prompt if prompt else "Analyze this attachment."
 
+        file_to_send = None
         if active_file:
             if isinstance(active_file, Image.Image):
                 file_to_send = active_file
@@ -299,6 +300,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 except Exception:
                     file_to_send = active_file
 
+        # യൂസറുടെ ചോദ്യം ഹിസ്റ്ററിയിലേക്ക് ചേർക്കുക
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
         )
@@ -312,20 +314,40 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                         f"📎 Attached File: {getattr(active_file, 'name', 'File')}"
                     )
 
+        # 4. AI-ക്ക് മറുപടി ഉണ്ടാക്കാൻ ജെമിനി ചാറ്റ് സെഷൻ ഉപയോഗിക്കുക
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
                 try:
+                    # Gemini-യുടെ ഹിസ്റ്ററി ഫോർമാറ്റിലേക്ക് മാറ്റുന്നു
+                    gemini_history = [
+                        {
+                            "role": (
+                                "user"
+                                if m["role"] == "user"
+                                else "model"
+                            ),
+                            "content": m["content"],
+                        }
+                        for m in st.session_state.messages[:-1]
+                    ]
+
+                    chat_session = model.start_chat(history=gemini_history)
+
                     if file_to_send:
-                        response = model.generate_content(
+                        response = chat_session.send_message(
                             [file_to_send, input_text]
                         )
                     else:
-                        response = model.generate_content(input_text)
+                        response = chat_session.send_message(input_text)
 
-                    st.markdown(response.text)
+                    ai_response = response.text
+                    st.markdown(ai_response)
+
+                    # 5. AI-യുടെ മറുപടിയും ഹിസ്റ്ററിയിലേക്ക് സേവ് ചെയ്യുക
                     st.session_state.messages.append(
-                        {"role": "assistant", "content": response.text}
+                        {"role": "assistant", "content": ai_response}
                     )
+
                 except Exception as e:
                     st.error(f"Error: {e}")
 
