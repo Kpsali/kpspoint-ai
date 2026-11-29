@@ -1,7 +1,7 @@
 import io
 import os
 import google.generativeai as genai
-from gtts import gTTS  # Text to Speech-ന് വേണ്ടി
+from gtts import gTTS
 from PIL import Image
 import qrcode
 import replicate
@@ -43,7 +43,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- API Configuration (Using st.secrets securely) ---
+# --- API Configuration ---
 try:
     genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
     model = genai.GenerativeModel("gemini-3.5-flash-lite")
@@ -114,7 +114,7 @@ def get_image_bytes(output):
     return item
 
 
-# --- மொழி கண்டறியும் (Language detector helper for TTS) ---
+# --- Language Detector Helper for TTS ---
 def get_tts_language(text):
     malayalam_chars = "അആഇഈഉഊഋഎഏഐഒഓഔകഖഗഘങചഛജഝഞടഠഡഢണതഥദധനപഫബഭമയരലവശഷസഹളഴറ"
     if any(char in text for char in malayalam_chars):
