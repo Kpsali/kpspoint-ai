@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive, Voice button & Fixed Chat Input Style
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style (Fixed Streamlit Icon overlap issue)
 st.markdown(
     """
     <style>
@@ -31,34 +31,30 @@ st.markdown(
         .card {
             background: #1e212b;
             padding: 20px;
-            border-radius: 12px;
+            border-radius: 10px;
             border: 1px solid #30363d;
             margin-bottom: 20px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
         }
 
-        /* Custom styling for Voice button simulation container */
-        .voice-box {
-            background: #161b22;
-            padding: 10px;
-            border-radius: 8px;
-            border: 1px solid #30363d;
-            margin-bottom: 10px;
+        /* Hide default file uploader ugly labels if needed */
+        .uploadedFile {
+            background-color: #1e212b;
         }
 
         /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
-                bottom: 15px !important;
+                bottom: 10px !important;
                 left: 10px !important;
-                right: 105px !important;
-                padding: 5px !important;
+                right: 10px !important.
+                padding: 0px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
+            /* Add padding at the bottom of chat container so text isn't hidden behind input */
             .main .block-container {
-                padding-bottom: 130px !important;
+                padding-bottom: 110px;
             }
         }
     </style>
@@ -68,7 +64,6 @@ st.markdown(
 
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-# Using gemini-1.5-flash as it's the standard stable model for chat & history
 model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
@@ -137,7 +132,7 @@ def get_image_bytes(output):
 with st.sidebar:
     st.image(
         "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
-        width=180,
+        width=200,
     )
     st.title("KPSPOINT AI")
     st.markdown("---")
@@ -157,7 +152,7 @@ with st.sidebar:
         # UPI QR Code
         st.markdown("#### 📱 UPI Scan & Pay")
         qr_buffer = generate_upi_qr()
-        st.image(qr_buffer, width=160)
+        st.image(qr_buffer, width=180)
         st.code("shoukathali.kalathingalpalliyali@federal", language=None)
 
         st.markdown("---")
@@ -202,21 +197,19 @@ ai_mode = st.radio(
 st.markdown("---")
 
 # ==================== 1. AI CHAT & FILE ANALYZER ====================
-if ai_mode == "💬 AI CHAT & File Analyzer":
-    st.title("🤖 AI Assistant & Voice Chat")
+if ai_mode == "💬 AI Chat & File Analyzer":
+    st.title("🤖 AI Assistant")
 
-    # 1. സെഷൻ സ്റ്റേറ്റിൽ ചാറ്റ് ഹിസ്റ്ററി ഇല്ലെങ്കിൽ തുടങ്ങുക
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-    # 2. പഴയ മെസ്സേജുകൾ സ്ക്രീനിൽ കാണിക്കുക
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # --- Attachment Options & Voice Chat Component ---
+    # --- Integrated Attachment Options Toolbar (Above Chat Input) ---
     with st.container():
-        col1, col2 = st.columns([1, 1])
+        col1, col2, col3 = st.columns([2, 2, 1])
 
         with col1:
             uploaded_file = st.file_uploader(
@@ -231,66 +224,26 @@ if ai_mode == "💬 AI CHAT & File Analyzer":
         if use_camera:
             camera_photo = st.camera_input("Capture photo")
 
-    # Native JavaScript Voice-to-Text Speech Recognition Widget
+    # Voice Input simulation or Speech recognition prompt helper using HTML/JS Streamlit component trick
+    voice_text = ""
     st.markdown(
         """
-        <div class="voice-box">
-            <p style="font-size: 13px; margin-bottom: 5px; color: #8b949e;">🎙️ <b>Voice Chat Feature:</b> Click the button below to speak your prompt.</p>
-            <button onclick="startVoiceRecognition()" style="background-color: #238636; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold;">🎤 Start Speaking</button>
-            <span id="voiceStatus" style="margin-left: 10px; font-size: 13px; color: #58a6ff;"></span>
-            <input type="text" id="voiceOutput" placeholder="Spoken text will appear here..." style="width: 100%; margin-top: 8px; background: #0d1117; border: 1px solid #30363d; color: white; padding: 6px; border-radius: 4px;" readonly/>
+        <div style="font-size: 12px; color: #8b949e; margin-bottom: 5px;">
+            💡 Tip: You can upload images/files, snap a live photo, or type/speak your message below.
         </div>
-
-        <script>
-            function startVoiceRecognition() {
-                const statusEl = document.getElementById('voiceStatus');
-                const outputEl = document.getElementById('voiceOutput');
-
-                if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-                    alert('Speech Recognition is not supported in this browser. Try Chrome or Safari.');
-                    return;
-                }
-
-                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-                const recognition = new SpeechRecognition();
-
-                recognition.lang = 'en-US';
-                recognition.interimResults = false;
-                recognition.maxAlternatives = 1;
-
-                statusEl.innerText = "Listening... Speak now!";
-
-                recognition.onresult = function(event) {
-                    const speechResult = event.results[0][0].transcript;
-                    outputEl.value = speechResult;
-                    statusEl.innerText = "Captured! Copy text or paste to chat input.";
-                };
-
-                recognition.onerror = function(event) {
-                    statusEl.innerText = "Error occurred in recognition: " + event.error;
-                };
-
-                recognition.onend = function() {
-                    if(statusEl.innerText.includes("Listening")) {
-                        statusEl.innerText = "Stopped listening.";
-                    }
-                };
-
-                recognition.start();
-            }
-        </script>
     """,
         unsafe_allow_html=True,
     )
 
-    # 3. യൂസർ പുതിയ ചോദ്യം ചോദിക്കുമ്പോൾ
     prompt = st.chat_input("Ask AI anything...")
+
+    # Determine active attached file source
     active_file = uploaded_file if uploaded_file else camera_photo
 
     if prompt or active_file:
+        file_to_send = None
         input_text = prompt if prompt else "Analyze this attachment."
 
-        file_to_send = None
         if active_file:
             if isinstance(active_file, Image.Image):
                 file_to_send = active_file
@@ -298,9 +251,8 @@ if ai_mode == "💬 AI CHAT & File Analyzer":
                 try:
                     file_to_send = Image.open(active_file)
                 except Exception:
-                    file_to_send = active_file
+                    file_to_send = active_file  # Non-image files if supported by model
 
-        # യൂസറുടെ ചോദ്യം ഹിസ്റ്ററിയിലേക്ക് ചേർക്കുക
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
         )
@@ -314,40 +266,20 @@ if ai_mode == "💬 AI CHAT & File Analyzer":
                         f"📎 Attached File: {getattr(active_file, 'name', 'File')}"
                     )
 
-        # 4. AI-ക്ക് മറുപടി ഉണ്ടാക്കാൻ ജെമിനി ചാറ്റ് സെഷൻ ഉപയോഗിക്കുക
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
                 try:
-                    # Gemini-യുടെ ഹിസ്റ്ററി ഫോർമാറ്റിലേക്ക് മാറ്റുന്നു
-                    gemini_history = [
-                        {
-                            "role": (
-                                "user"
-                                if m["role"] == "user"
-                                else "model"
-                            ),
-                            "content": m["content"],
-                        }
-                        for m in st.session_state.messages[:-1]
-                    ]
-
-                    chat_session = model.start_chat(history=gemini_history)
-
                     if file_to_send:
-                        response = chat_session.send_message(
+                        response = model.generate_content(
                             [file_to_send, input_text]
                         )
                     else:
-                        response = chat_session.send_message(input_text)
+                        response = model.generate_content(input_text)
 
-                    ai_response = response.text
-                    st.markdown(ai_response)
-
-                    # 5. AI-യുടെ മറുപടിയും ഹിസ്റ്ററിയിലേക്ക് സേവ് ചെയ്യുക
+                    st.markdown(response.text)
                     st.session_state.messages.append(
-                        {"role": "assistant", "content": ai_response}
+                        {"role": "assistant", "content": response.text}
                     )
-
                 except Exception as e:
                     st.error(f"Error: {e}")
 
