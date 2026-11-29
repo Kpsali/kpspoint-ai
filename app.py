@@ -36,11 +36,6 @@ st.markdown(
             margin-bottom: 20px;
         }
 
-        /* Hide default file uploader ugly labels if needed */
-        .uploadedFile {
-            background-color: #1e212b;
-        }
-
         /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
@@ -52,7 +47,6 @@ st.markdown(
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
-            /* Add padding at the bottom of chat container so text isn't hidden behind input */
             .main .block-container {
                 padding-bottom: 110px;
             }
@@ -64,7 +58,21 @@ st.markdown(
 
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-3.5-flash-lite")
+
+# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM & MULTI-LANGUAGE ---
+SYSTEM_INSTRUCTION = """
+You are a highly intelligent, fast, and multi-lingual AI assistant for KPSPOINT AI Studio.
+CORE RULES:
+1. Detect the user's input language. If the user types in Manglish (Malayalam written in English script), Romanized script, or Malayalam, you MUST reply back in **PURE MALAYALAM SCRIPT (മലയാളം ലിപിയിൽ മാത്രം)**.
+2. If the user speaks in English, reply in English. If Arabic, reply in Arabic. Match their language context smoothly.
+3. Keep answers precise, fast, context-aware, and helpful. Maintain conversation memory.
+"""
+
+# Using Gemini 1.5 Flash for blazing speed and memory capability
+model = genai.GenerativeModel(
+    model_name="gemini-3.5-flash-lite",
+    system_instruction=SYSTEM_INSTRUCTION
+)
 
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
@@ -204,7 +212,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-    # Initialize Gemini Chat Session with History Memory
+    # Initialize Gemini Chat Session with History Memory & System Instruction
     if "chat_session" not in st.session_state:
         st.session_state.chat_session = model.start_chat(history=[])
 
@@ -230,37 +238,59 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         if use_camera:
             camera_photo = st.camera_input("Capture photo")
 
-    # --- Voice Input Feature (Speech to Text using HTML5 Web Speech API) ---
+    # --- Fixed & Enhanced Voice Input Feature (Cross-Browser Speech to Text) ---
     st.markdown(
         """
-        <div style="background: #1e212b; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #30363d;">
-            <p style="font-size: 13px; color: #8b949e; margin-bottom: 5px;">🎙️ <b>Voice Chat:</b> Click start and speak to AI</p>
-            <button onclick="startListening()" style="background-color: #238636; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold;">🎤 Start Speaking</button>
-            <span id="voiceStatus" style="font-size: 12px; color: #58a6ff; margin-left: 10px;"></span>
-            <input type="text" id="voiceResult" placeholder="Spoken text will appear here..." style="width: 100%; margin-top: 8px; background: #0e1117; color: white; border: 1px solid #30363d; padding: 6px; border-radius: 4px;">
+        <div style="background: #1e212b; padding: 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #30363d;">
+            <p style="font-size: 13px; color: #8b949e; margin-bottom: 8px;">🎙️ <b>Voice Chat / Speech Input:</b> Click start and speak clearly.</p>
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <button onclick="startListening()" style="background-color: #238636; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px;">🎤 Start Voice</button>
+                <button onclick="copyToChat()" style="background-color: #1f6feb; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px;">📋 Copy to Input</button>
+                <span id="voiceStatus" style="font-size: 12px; color: #58a6ff;"></span>
+            </div>
+            <textarea id="voiceResult" placeholder="Spoken text will appear here... You can also manually type here if voice isn't supported." style="width: 100%; height: 60px; margin-top: 10px; background: #0e1117; color: white; border: 1px solid #30363d; padding: 8px; border-radius: 4px; font-size: 14px;"></textarea>
         </div>
         <script>
             function startListening() {
                 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
                 if (!SpeechRecognition) {
-                    alert("Speech Recognition is not supported in this browser. Try Chrome.");
+                    alert("Speech Recognition is not fully supported in this browser. Please use Google Chrome.");
                     return;
                 }
                 const recognition = new SpeechRecognition();
-                recognition.lang = 'en-US'; // Change to 'ml-IN' for Malayalam if needed
+                recognition.lang = 'ml-IN'; // Default to Malayalam, handles English & Manglish context too
+                recognition.interimResults = false;
+                recognition.maxAlternatives = 1;
+
                 recognition.onstart = function() {
-                    document.getElementById("voiceStatus").innerText = "Listening...";
+                    document.getElementById("voiceStatusinnerText") = "";
+                    document.getElementById("voiceStatus").innerText = "🔴 Listening... Speak now!";
                 };
                 recognition.onspeechend = function() {
-                    document.getElementById("voiceStatus").innerText = "Processing...";
+                    document.getElementById("voiceStatus").innerText = "⏳ Processing voice...";
                     recognition.stop();
                 };
                 recognition.onresult = function(event) {
                     const transcript = event.results[0][0].transcript;
                     document.getElementById("voiceResult").value = transcript;
-                    document.getElementById("voiceStatus").innerText = "Done! Copy text or type below.";
+                    document.getElementById("voiceStatus").innerText = "✅ Success! Click 'Copy to Input' or use standard chat box.";
+                };
+                recognition.onerror = function(event) {
+                    document.getElementById("voiceStatus").innerText = "⚠️ Error: " + event.error;
                 };
                 recognition.start();
+            }
+
+            function copyToChat() {
+                const text = document.getElementById("voiceResult").value;
+                const chatInput = document.querySelector('textarea[data-baseweb="textarea"]');
+                if (chatInput && text) {
+                    chatInput.value = text;
+                    chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    alert("Text copied to chat input box!");
+                } else {
+                    alert("Please type or speak something first, or use the main chat bar directly.");
+                }
             }
         </script>
     """,
@@ -303,12 +333,10 @@ if ai_mode == "💬 AI Chat & File Analyzer":
             with st.spinner("⏳ AI is thinking..."):
                 try:
                     if file_to_send:
-                        # For multimodal with files
                         response = model.generate_content(
                             [file_to_send, input_text]
                         )
                     else:
-                        # Using chat session memory for text
                         response = st.session_state.chat_session.send_message(
                             input_text
                         )
