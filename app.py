@@ -154,9 +154,9 @@ def get_user_credits(email):
         if response.data:
             return response.data[0]["credits"]
         else:
-          supabase.table("subscriptions").insert(
-                {"email": email, "credits": 10}
-            ).execute()
+    supabase.table("subscriptions").insert(
+    {"email": email, "credits": 10}
+    ).execute()
      return 10
     except Exception as e:
         st.error(f"Database Error: {e}")
