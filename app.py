@@ -1,3 +1,5 @@
+import streamlit as st
+import replicate
 import io
 import os
 import google.generativeai as genai
@@ -416,3 +418,29 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                     deduct_credits(user_email, 5)
                 except Exception as e:
                     st.error(f"Error: {e}")
+                    st.title("AI Video Generator - FLUX 3")
+
+# ഉപയോക്താവ് പ്രോംപ്റ്റ് നൽകാനുള്ള ബോക്സ്
+prompt = st.text_input("Enter your prompt:", "a home video of a futuristic san francisco with people riding hoverboards")
+
+# ബട്ടൺ ക്ലിക്ക് ചെയ്യുമ്പോൾ വർക്ക് ചെയ്യാൻ
+if st.button("Generate Video"):
+    with st.spinner("Generating video, please wait..."):
+        try:
+            input_data = {
+                "prompt": prompt
+            }
+
+            # Replicate API കോൾ
+            output = replicate.run(
+                "black-forest-labs/flux-3",
+                input=input_data
+            )
+
+            st.success("Video generated successfully!")
+
+            # വീഡിയോ വെബ്സൈറ്റിൽ കാണിക്കാൻ
+            st.video(output.url)
+
+        except Exception as e:
+            st.error(f"An error occurred: {e}")
