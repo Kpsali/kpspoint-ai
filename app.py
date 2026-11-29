@@ -288,7 +288,7 @@ elif ai_mode == "🎨 Image Generator (1 Credit)":
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# ==================== 3. VIDEO GENERATOR ====================
+# ==================== 3. VIDEO GENERATOR (5 Credits) ====================
 elif ai_mode == "🎥 Video Generator (5 Credits)":
     st.title("🎥 AI Video Generator")
     st.write("Generate cinematic high-definition video clips (Costs 5 Credits)")
@@ -298,13 +298,13 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         placeholder="e.g., Cinematic drone shot flying through a neon-lit futuristic city",
     )
 
-if st.button("Generate Video 🎬", key="gen_video_btn"):
+    if st.button("Generate Video 🎬"):
         if not video_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < 5:
             st.error("❌ You need at least 5 credits to generate a video.")
         else:
-            with st.spinner("⏳ Generating cinematic video... This may take 1-2 minutes."):
+            with st.spinner("⏳ Generating video... Please wait..."):
                 try:
                     output = replicate.run(
                         "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
@@ -313,12 +313,13 @@ if st.button("Generate Video 🎬", key="gen_video_btn"):
                             "fps": 16,
                             "num_frames": 16,
                             "width": 576,
-                            "height": 320,
+                            "height": 320
                         },
                     )
-                    video_url = output[0] if isinstance(output, (list, tuple)) else getattr(output, "url", output)
-                    st.success("Video generated successfully!")
-                    st.video(video_url)
+
+                    video_bytes = get_image_bytes(output)
+                    st.success("✅ Video generated successfully!")
+                    st.video(video_bytes)
                     deduct_credits(user_email, 5)
                 except Exception as e:
-                    st.error(f"An error occurred: {e}")
+                    st.error(f"Error: {e}")
