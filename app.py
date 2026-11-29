@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive & Fixed Chat Input Style (Fixed Streamlit Icon overlap issue)
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style
 st.markdown(
     """
     <style>
@@ -36,23 +36,17 @@ st.markdown(
             margin-bottom: 20px;
         }
 
-        /* Hide default file uploader ugly labels if needed */
-        .uploadedFile {
-            background-color: #1e212b;
-        }
-
         /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
                 bottom: 10px !important;
                 left: 10px !important;
-                right: 10px !important.
+                right: 10px !important;
                 padding: 0px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
-            /* Add padding at the bottom of chat container so text isn't hidden behind input */
             .main .block-container {
                 padding-bottom: 110px;
             }
@@ -62,16 +56,23 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- API Configuration ---
-genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-3.5-flash-lite")
+# --- API Configuration (Using Streamlit Secrets) ---
+try:
+    genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+    # Changed to standard working Gemini model
+    model = genai.GenerativeModel("gemini-1.5-flash")
 
-os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
+    os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
-# --- Supabase Configuration ---
-url: str = st.secrets["SUPABASE_URL"]
-key: str = st.secrets["SUPABASE_KEY"]
-supabase: Client = create_client(url, key)
+    # --- Supabase Configuration ---
+    url: str = st.secrets["SUPABASE_URL"]
+    key: str = st.secrets["SUPABASE_KEY"]
+    supabase: Client = create_client(url, key)
+except Exception as e:
+    st.error(
+        f"⚠️ Please configure your Streamlit Secrets properly. Error: {e}"
+    )
+    st.stop()
 
 
 # --- Helper Functions ---
@@ -104,7 +105,6 @@ def get_user_credits(email):
             ).execute()
             return 10
     except Exception as e:
-        st.error(f"Database Error: {e}")
         return 0
 
 
@@ -128,7 +128,7 @@ def get_image_bytes(output):
     return item
 
 
-# --- Sidebar UI (Logo, Login, Payments) ---
+# --- Sidebar UI ---
 with st.sidebar:
     st.image(
         "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
@@ -149,7 +149,6 @@ with st.sidebar:
         st.subheader("💳 Recharge Credits")
         st.write("**Price:** ₹100 = 10 Credits")
 
-        # UPI QR Code
         st.markdown("#### 📱 UPI Scan & Pay")
         qr_buffer = generate_upi_qr()
         st.image(qr_buffer, width=180)
@@ -200,59 +199,47 @@ st.markdown("---")
 if ai_mode == "💬 AI Chat & File Analyzer":
     st.title("🤖 AI Assistant")
 
+    # Chat History Setup
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
+    # Display Chat History
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # --- Integrated Attachment Options Toolbar (Above Chat Input) ---
-    with st.container():
-        col1, col2, col3 = st.columns([2, 2, 1])
+    # File / Camera Upload Options
+    col1, col2 = st.columns([2, 1])
+    with col1:
+        uploaded_file = st.file_uploader(
+            "Upload Image/File",
+            type=["png", "jpg", "jpeg", "pdf", "txt"],
+            label_visibility="collapsed",
+        )
+    with col2:
+        use_camera = st.toggle("📷 Use Camera", value=False)
 
-        with col1:
-            uploaded_file = st.file_uploader(
-                "Upload Image/File",
-                type=["png", "jpg", "jpeg", "pdf", "txt"],
-                label_visibility="collapsed",
-            )
-        with col2:
-            use_camera = st.toggle("📷 Use Camera", value=False)
+    camera_photo = None
+    if use_camera:
+        camera_photo = st.camera_input("Capture photo")
 
-        camera_photo = None
-        if use_camera:
-            camera_photo = st.camera_input("Capture photo")
-
-    # Voice Input simulation or Speech recognition prompt helper using HTML/JS Streamlit component trick
-    voice_text = ""
-    st.markdown(
-        """
-        <div style="font-size: 12px; color: #8b949e; margin-bottom: 5px;">
-            💡 Tip: You can upload images/files, snap a live photo, or type/speak your message below.
-        </div>
-    """,
-        unsafe_allow_html=True,
-    )
-
-    prompt = st.chat_input("Ask AI anything...")
-
-    # Determine active attached file source
     active_file = uploaded_file if uploaded_file else camera_photo
 
-    if prompt or active_file:
+    # Chat Input (This creates the bottom chat bar properly)
+    if prompt := st.chat_input("Ask AI anything..."):
         file_to_send = None
-        input_text = prompt if prompt else "Analyze this attachment."
+        input_text = prompt
 
         if active_file:
-            if isinstance(active_file, Image.Image):
-                file_to_send = active_file
-            else:
-                try:
+            try:
+                if isinstance(active_file, Image.Image):
+                    file_to_send = active_file
+                else:
                     file_to_send = Image.open(active_file)
-                except Exception:
-                    file_to_send = active_file  # Non-image files if supported by model
+            except Exception:
+                file_to_send = active_file
 
+        # Append User Message to History
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
         )
@@ -262,19 +249,26 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 try:
                     st.image(active_file, width=200)
                 except Exception:
-                    st.write(
-                        f"📎 Attached File: {getattr(active_file, 'name', 'File')}"
-                    )
+                    pass
 
+        # Generate Assistant Response using Gemini History
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
                 try:
+                    # Formatting chat history for Gemini model
+                    gemini_history = [
+                        {"role": m["role"], "parts": [m["content"]]}
+                        for m in st.session_state.messages[:-1]
+                    ]
+
+                    chat_session = model.start_chat(history=gemini_history)
+
                     if file_to_send:
-                        response = model.generate_content(
+                        response = chat_session.send_message(
                             [file_to_send, input_text]
                         )
                     else:
-                        response = model.generate_content(input_text)
+                        response = chat_session.send_message(input_text)
 
                     st.markdown(response.text)
                     st.session_state.messages.append(
