@@ -298,7 +298,7 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         placeholder="e.g., Cinematic drone shot flying through a neon-lit futuristic city",
     )
 
-    if st.button("Generate Video 🎬"):
+if st.button("Generate Video 🎬", key="gen_video_btn"):
         if not video_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < 5:
@@ -306,21 +306,19 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         else:
             with st.spinner("⏳ Generating cinematic video... This may take 1-2 minutes."):
                 try:
-                                    output = replicate.run(
+                    output = replicate.run(
                         "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
                         input={
                             "prompt": video_prompt.strip(),
                             "fps": 16,
                             "num_frames": 16,
                             "width": 576,
-                            "height": 320
+                            "height": 320,
                         },
                     )
-                    
-    st.success("Video generated successfully!")
-
-            # വീഡിയോ വെബ്സൈറ്റിൽ കാണിക്കാൻ
-            st.video(output.url)
-
-        except Exception as e:
-            st.error(f"An error occurred: {e}")
+                    video_url = output[0] if isinstance(output, (list, tuple)) else getattr(output, "url", output)
+                    st.success("Video generated successfully!")
+                    st.video(video_url)
+                    deduct_credits(user_email, 5)
+                except Exception as e:
+                    st.error(f"An error occurred: {e}")
