@@ -149,15 +149,18 @@ def generate_upi_qr():
 def get_user_credits(email):
     try:
         response = (
-           supabase.table("subscriptions").select("credits").eq("email", email).execute()
+            supabase.table("subscriptions")
+            .select("credits")
+            .eq("email", email)
+            .execute()
         )
         if response.data:
             return response.data[0]["credits"]
         else:
-    supabase.table("subscriptions").insert(
-    {"email": email, "credits": 10}
-    ).execute()
-     return 10
+            supabase.table("subscriptions").insert(
+                {"email": email, "credits": 10}
+            ).execute()
+            return 10
     except Exception as e:
         st.error(f"Database Error: {e}")
         return 0
