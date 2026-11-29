@@ -316,12 +316,10 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                             "height": 320
                         },
                     )
+ st.success("Video generated successfully!")
 
-try:
-        # മുകളിലുള്ള try ബ്ലോക്കിലെ കോഡ്
-        ...
-    except Exception as e:
-        st.error(f"Error: {e}")
+            # വീഡിയോ വെബ്സൈറ്റിൽ കാണിക്കാൻ
+            st.video(output.url)
 
-if st.button("Generate Video", key="gen_video_btn"):
-    ...
+        except Exception as e:
+            st.error(f"An error occurred: {e}")
