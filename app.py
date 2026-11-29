@@ -316,7 +316,7 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                             "height": 320
                         },
                     )
-             st.success("Video generated successfully!")
+         st.success("Video generated successfully!")
 
             # വീഡിയോ വെബ്സൈറ്റിൽ കാണിക്കാൻ
             st.video(output.url)
