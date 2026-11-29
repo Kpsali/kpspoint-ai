@@ -227,11 +227,11 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         if use_camera:
             camera_photo = st.camera_input("Capture photo")
 
-    # --- 100% Working Voice Input Component (Using Streamlit Native JS Link + HTML Audio/Speech) ---
+    # --- 100% Working Voice Input Component ---
     st.markdown(
         """
         <div style="background: #1e212b; padding: 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #30363d;">
-            <p style="font-size: 13px; color: #8b949e; margin-bottom: 8px;">🎙️ <b>Voice Chat / Speech Input:</b> Click the button below to speak. (Works best in Google Chrome)</p>
+            <p style="font-size: 13px; color: #8b949e; margin-bottom: 8px;">🎙️ <b>Voice Chat / Speech Input:</b> Click the button below to speak.</p>
             <button id="recordBtn" onclick="toggleSpeechRecognition()" style="background-color: #238636; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px;">🎤 Start Voice Input</button>
             <span id="voiceStatus" style="font-size: 12px; color: #58a6ff; margin-left: 10px;"></span>
             <div style="margin-top: 8px;">
@@ -250,7 +250,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
 
                 if (!recognition) {
                     recognition = new SpeechRecognition();
-                    recognition.lang = 'ml-IN'; // Malayalam & Manglish support
+                    recognition.lang = 'ml-IN';
                     recognition.interimResults = false;
                     recognition.maxAlternatives = 1;
 
@@ -307,7 +307,6 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 except Exception:
                     file_to_send = active_file
 
-        st.session_data = getattr(st, "session_state", None)
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
         )
@@ -352,7 +351,7 @@ elif ai_mode == "🎨 Image Generator (1 Credit)":
 
     if st.button("Generate Image 🖼️"):
         if not img_prompt.strip():
-            st.warning("Please enter a_prompt!")
+            st.warning("Please enter a prompt!")
         elif credits < 1:
             st.error("❌ Not enough credits!")
         else:
@@ -380,13 +379,8 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
     )
 
     if st.button("Generate Video 🎬"):
-        (
-            st.warning("Please enter a prompt!")
-            if not video_prompt.strip()
-            else None
-        )
         if not video_prompt.strip():
-            pass
+            st.warning("Please enter a prompt!")
         elif credits < 5:
             st.error("❌ You need at least 5 credits to generate a video.")
         else:
