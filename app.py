@@ -149,12 +149,12 @@ def generate_upi_qr():
 def get_user_credits(email):
     try:
         response = (
-            .table("subscriptions").select("credits").eq("email", email).execute()
+           supabase.table("subscriptions").select("credits").eq("email", email).execute()
         )
         if response.data:
             return response.data[0]["credits"]
         else:
-          .table("subscriptions").insert(
+          supabase.table("subscriptions").insert(
                 {"email": email, "credits": 10}
             ).execute()
             return 10
@@ -166,7 +166,7 @@ def get_user_credits(email):
 def deduct_credits(email, amount):
     current_credits = get_user_credits(email)
     new_credits = current_credits - amount
-  .table("subscriptions").update({"credits": new_credits}).eq(
+  supabase.table("subscriptions").update({"credits": new_credits}).eq(
         "email", email
     ).execute()
     return new_credits
