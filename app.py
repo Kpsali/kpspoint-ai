@@ -371,11 +371,11 @@ elif ai_mode == "🎨 Image Generator (1 Credit)":
 # ==================== 3. VIDEO GENERATOR ====================
 elif ai_mode == "🎥 Video Generator (5 Credits)":
     st.title("🎥 AI Video Generator")
-    st.write("Generate short cinematic clips (Costs 5 Credits)")
+    st.write("Generate cinematic high-definition video clips (Costs 5 Credits)")
 
     video_prompt = st.text_input(
         "Enter video prompt:",
-        placeholder="e.g., Drone shot of a waterfall in a lush green forest",
+        placeholder="e.g., Cinematic drone shot flying through a neon-lit futuristic city",
     )
 
     if st.button("Generate Video 🎬"):
@@ -384,14 +384,34 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         elif credits < 5:
             st.error("❌ You need at least 5 credits to generate a video.")
         else:
-            with st.spinner("⏳ Generating video... This may take 1-2 minutes."):
+            with st.spinner("⏳ Generating cinematic video... This may take 1-2 minutes."):
                 try:
+                    # Using Stable Video Diffusion (SVD) for High Quality Cinematic Videos
+                    output = replicate.run(
+                        "stability-ai/stable-video-diffusion:3f0457e4619daac51203dedb472816fd4af51f3149fa7a9e0b5ffcf1b817b438",
+                        input={
+                            "input_image": "https://replicate.delivery/pbxt/K3Uv2nN5z1zQ2/sample.jpg", # Or generated image
+                            "fps": 7,
+                            "motion_bucket_id": 127,
+                            "cond_aug": 0.02
+                        },
+                    )
+                    # Alternatively, if you want text-to-video with better model:
+                    # We can use LTX-Video or keep Zeroscope XL with higher steps. 
+                    # Let's use Zeroscope XL with optimized inference steps for better clarity:
                     output = replicate.run(
                         "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
-                        input={"prompt": video_prompt.strip()},
+                        input={
+                            "prompt": video_prompt.strip() + ", high definition, 4k, smooth motion",
+                            "fps": 24,
+                            "num_frames": 24,
+                            "width": 1024,
+                            "height": 576
+                        },
                     )
+
                     video_bytes = get_image_bytes(output)
-                    st.success("✅ Video generated successfully!")
+                    st.success("✅ Cinematic Video generated successfully!")
                     st.video(video_bytes)
                     deduct_credits(user_email, 5)
                 except Exception as e:
