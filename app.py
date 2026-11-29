@@ -306,14 +306,14 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         else:
             with st.spinner("⏳ Generating cinematic video... This may take 1-2 minutes."):
                 try:
-                    output = replicate.run(
+                                    output = replicate.run(
                         "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
                         input={
-                            "prompt": video_prompt.strip() + ", high definition, 4k, smooth motion",
-                            "fps": 24,
-                            "num_frames": 24,
-                            "width": 1024,
-                            "height": 576
+                            "prompt": video_prompt.strip(),
+                            "fps": 16,
+                            "num_frames": 16,
+                            "width": 576,
+                            "height": 320
                         },
                     )
 
