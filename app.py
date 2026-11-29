@@ -46,6 +46,7 @@ st.markdown(
 # --- API Configuration ---
 try:
     genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+    # സുരക്ഷിതമായി വർക്ക് ആവാൻ gemini-1.5-flash അല്ലെങ്കിൽ gemini-2.5-flash കൊടുക്കുക
     model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
     os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
