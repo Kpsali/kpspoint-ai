@@ -7,7 +7,7 @@ import replicate
 import streamlit as st
 from supabase import Client, create_client
 
-# --- Page Configuration ---
+# --- Page Configuration & Styling (Mobile Optimized & Premium Look) ---
 st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
@@ -16,13 +16,27 @@ st.set_page_config(
 st.markdown(
     """
     <style>
+        /* Main background & Font */
         .stApp {
             background-color: #0e1117;
             color: #ffffff;
         }
+
+        /* Ensure Streamlit header/menu elements don't get messed up */
         header[data-testid="stHeader"] {
             background: transparent !important;
         }
+
+        /* Premium card styling */
+        .card {
+            background: #1e212b;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #30363d;
+            margin-bottom: 20px;
+        }
+
+        /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
@@ -42,9 +56,10 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- API Configuration (Using st.secrets securely) ---
+# --- API Configuration (Using Streamlit Secrets) ---
 try:
     genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+    # Changed to standard working Gemini model
     model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
     os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
@@ -184,13 +199,16 @@ st.markdown("---")
 if ai_mode == "💬 AI Chat & File Analyzer":
     st.title("🤖 AI Assistant")
 
+    # Chat History Setup
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
+    # Display Chat History
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
+    # File / Camera Upload Options
     col1, col2 = st.columns([2, 1])
     with col1:
         uploaded_file = st.file_uploader(
@@ -207,6 +225,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
 
     active_file = uploaded_file if uploaded_file else camera_photo
 
+    # Chat Input (This creates the bottom chat bar properly)
     if prompt := st.chat_input("Ask AI anything..."):
         file_to_send = None
         input_text = prompt
@@ -220,6 +239,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
             except Exception:
                 file_to_send = active_file
 
+        # Append User Message to History
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
         )
@@ -231,9 +251,11 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 except Exception:
                     pass
 
+        # Generate Assistant Response using Gemini History
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
                 try:
+                    # Formatting chat history for Gemini model
                     gemini_history = [
                         {"role": m["role"], "parts": [m["content"]]}
                         for m in st.session_state.messages[:-1]
@@ -302,7 +324,7 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         else:
             with st.spinner("⏳ Generating video... This may take 1-2 minutes."):
                 try:
-                    output = replicate.run(d
+                    output = replicate.run(
                         "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
                         input={"prompt": video_prompt.strip()},
                     )
