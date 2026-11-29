@@ -304,7 +304,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                         audio_bytes.seek(0)
                         st.audio(audio_bytes, format="audio/mp3")
                     except Exception as tts_err:
-                        print(TTS Error: {tts_err})
+                        print(f"TTS Error: {tts_err}")
 
                     st.session_state.messages.append(
                         {"role": "assistant", "content": response.text}
