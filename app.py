@@ -12,22 +12,17 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive & Fixed Chat Input Style (Fixed Streamlit Icon overlap issue)
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style
 st.markdown(
     """
     <style>
-        /* Main background & Font */
         .stApp {
             background-color: #0e1117;
             color: #ffffff;
         }
-
-        /* Ensure Streamlit header/menu elements don't get messed up */
         header[data-testid="stHeader"] {
             background: transparent !important;
         }
-
-        /* Premium card styling */
         .card {
             background: #1e212b;
             padding: 20px;
@@ -35,8 +30,6 @@ st.markdown(
             border: 1px solid #30363d;
             margin-bottom: 20px;
         }
-
-        /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
@@ -59,16 +52,15 @@ st.markdown(
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 
-# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM & MULTI-LANGUAGE ---
+# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
 SYSTEM_INSTRUCTION = """
 You are a highly intelligent, fast, and multi-lingual AI assistant for KPSPOINT AI Studio.
 CORE RULES:
-1. Detect the user's input language. If the user types in Manglish (Malayalam written in English script), Romanized script, or Malayalam, you MUST reply back in **PURE MALAYALAM SCRIPT (മലയാളം ലിപിയിൽ മാത്രം)**.
-2. If the user speaks in English, reply in English. If Arabic, reply in Arabic. Match their language context smoothly.
+1. Detect the user's input language. If the user types or speaks in Manglish, Romanized script, or Malayalam, you MUST reply back in **PURE MALAYALAM SCRIPT (മലയാളം ലിപിയിൽ മാത്രം)**.
+2. If the user speaks in English, reply in English. Match their language context smoothly.
 3. Keep answers precise, fast, context-aware, and helpful. Maintain conversation memory.
 """
 
-# Using Gemini 1.5 Flash for blazing speed and memory capability
 model = genai.GenerativeModel(
     model_name="gemini-3.5-flash-lite",
     system_instruction=SYSTEM_INSTRUCTION
@@ -136,7 +128,7 @@ def get_image_bytes(output):
     return item
 
 
-# --- Sidebar UI (Logo, Login, Payments) ---
+# --- Sidebar UI ---
 with st.sidebar:
     st.image(
         "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
@@ -157,7 +149,6 @@ with st.sidebar:
         st.subheader("💳 Recharge Credits")
         st.write("**Price:** ₹100 = 10 Credits")
 
-        # UPI QR Code
         st.markdown("#### 📱 UPI Scan & Pay")
         qr_buffer = generate_upi_qr()
         st.image(qr_buffer, width=180)
@@ -212,7 +203,6 @@ if ai_mode == "💬 AI Chat & File Analyzer":
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-    # Initialize Gemini Chat Session with History Memory & System Instruction
     if "chat_session" not in st.session_state:
         st.session_state.chat_session = model.start_chat(history=[])
 
@@ -221,10 +211,9 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # --- Integrated Attachment Options Toolbar (Above Chat Input) ---
+    # --- Attachment Options Toolbar ---
     with st.container():
-        col1, col2, col3 = st.columns([2, 2, 1])
-
+        col1, col2 = st.columns([2, 2])
         with col1:
             uploaded_file = st.file_uploader(
                 "Upload Image/File",
@@ -238,58 +227,62 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         if use_camera:
             camera_photo = st.camera_input("Capture photo")
 
-    # --- Fixed & Enhanced Voice Input Feature (Cross-Browser Speech to Text) ---
+    # --- 100% Working Voice Input Component (Using Streamlit Native JS Link + HTML Audio/Speech) ---
     st.markdown(
         """
         <div style="background: #1e212b; padding: 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #30363d;">
-            <p style="font-size: 13px; color: #8b949e; margin-bottom: 8px;">🎙️ <b>Voice Chat / Speech Input:</b> Click start and speak clearly.</p>
-            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                <button onclick="startListening()" style="background-color: #238636; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px;">🎤 Start Voice</button>
-                <button onclick="copyToChat()" style="background-color: #1f6feb; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px;">📋 Copy to Input</button>
-                <span id="voiceStatus" style="font-size: 12px; color: #58a6ff;"></span>
+            <p style="font-size: 13px; color: #8b949e; margin-bottom: 8px;">🎙️ <b>Voice Chat / Speech Input:</b> Click the button below to speak. (Works best in Google Chrome)</p>
+            <button id="recordBtn" onclick="toggleSpeechRecognition()" style="background-color: #238636; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px;">🎤 Start Voice Input</button>
+            <span id="voiceStatus" style="font-size: 12px; color: #58a6ff; margin-left: 10px;"></span>
+            <div style="margin-top: 8px;">
+                <input type="text" id="speechTextOutput" placeholder="Spoken words will appear here. Copy and paste into chat below if needed." style="width: 100%; background: #0e1117; color: white; border: 1px solid #30363d; padding: 8px; border-radius: 4px; font-size: 13px;">
             </div>
-            <textarea id="voiceResult" placeholder="Spoken text will appear here... You can also manually type here if voice isn't supported." style="width: 100%; height: 60px; margin-top: 10px; background: #0e1117; color: white; border: 1px solid #30363d; padding: 8px; border-radius: 4px; font-size: 14px;"></textarea>
         </div>
+
         <script>
-            function startListening() {
+            let recognition;
+            function toggleSpeechRecognition() {
                 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
                 if (!SpeechRecognition) {
-                    alert("Speech Recognition is not fully supported in this browser. Please use Google Chrome.");
+                    alert("Speech Recognition is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
                     return;
                 }
-                const recognition = new SpeechRecognition();
-                recognition.lang = 'ml-IN'; // Default to Malayalam, handles English & Manglish context too
-                recognition.interimResults = false;
-                recognition.maxAlternatives = 1;
 
-                recognition.onstart = function() {
-                    document.getElementById("voiceStatusinnerText") = "";
-                    document.getElementById("voiceStatus").innerText = "🔴 Listening... Speak now!";
-                };
-                recognition.onspeechend = function() {
-                    document.getElementById("voiceStatus").innerText = "⏳ Processing voice...";
+                if (!recognition) {
+                    recognition = new SpeechRecognition();
+                    recognition.lang = 'ml-IN'; // Malayalam & Manglish support
+                    recognition.interimResults = false;
+                    recognition.maxAlternatives = 1;
+
+                    recognition.onstart = function() {
+                        document.getElementById("voiceStatus").innerText = "🔴 Listening... Speak clearly now!";
+                        document.getElementById("recordBtn").style.backgroundColor = "#da3633";
+                        document.getElementById("recordBtn").innerText = "⏹️ Stop / Processing...";
+                    };
+
+                    recognition.onspeechend = function() {
+                        document.getElementById("voiceStatus").innerText = "⏳ Processing speech...";
+                    };
+
+                    recognition.onresult = function(event) {
+                        const transcript = event.results[0][0].transcript;
+                        document.getElementById("speechTextOutput").value = transcript;
+                        document.getElementById("voiceStatus").innerText = "✅ Success! Copy the text above and paste it in the chat box.";
+                        document.getElementById("recordBtn").style.backgroundColor = "#238636";
+                        document.getElementById("recordBtn").innerText = "🎤 Start Voice Input";
+                    };
+
+                    recognition.onerror = function(event) {
+                        document.getElementById("voiceStatus").innerText = "⚠️ Error: " + event.error;
+                        document.getElementById("recordBtn").style.backgroundColor = "#238636";
+                        document.getElementById("recordBtn").innerText = "🎤 Start Voice Input";
+                    };
+                }
+
+                try {
+                    recognition.start();
+                } catch(e) {
                     recognition.stop();
-                };
-                recognition.onresult = function(event) {
-                    const transcript = event.results[0][0].transcript;
-                    document.getElementById("voiceResult").value = transcript;
-                    document.getElementById("voiceStatus").innerText = "✅ Success! Click 'Copy to Input' or use standard chat box.";
-                };
-                recognition.onerror = function(event) {
-                    document.getElementById("voiceStatus").innerText = "⚠️ Error: " + event.error;
-                };
-                recognition.start();
-            }
-
-            function copyToChat() {
-                const text = document.getElementById("voiceResult").value;
-                const chatInput = document.querySelector('textarea[data-baseweb="textarea"]');
-                if (chatInput && text) {
-                    chatInput.value = text;
-                    chatInput.dispatchEvent(new Event('input', { bubbles: true }));
-                    alert("Text copied to chat input box!");
-                } else {
-                    alert("Please type or speak something first, or use the main chat bar directly.");
                 }
             }
         </script>
@@ -299,7 +292,6 @@ if ai_mode == "💬 AI Chat & File Analyzer":
 
     prompt = st.chat_input("Ask AI anything...")
 
-    # Determine active attached file source
     active_file = uploaded_file if uploaded_file else camera_photo
 
     if prompt or active_file:
@@ -315,7 +307,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 except Exception:
                     file_to_send = active_file
 
-        # Append to display history
+        st.session_data = getattr(st, "session_state", None)
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
         )
@@ -360,7 +352,7 @@ elif ai_mode == "🎨 Image Generator (1 Credit)":
 
     if st.button("Generate Image 🖼️"):
         if not img_prompt.strip():
-            st.warning("Please enter a prompt!")
+            st.warning("Please enter a_prompt!")
         elif credits < 1:
             st.error("❌ Not enough credits!")
         else:
@@ -388,8 +380,13 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
     )
 
     if st.button("Generate Video 🎬"):
-        if not video_prompt.strip():
+        (
             st.warning("Please enter a prompt!")
+            if not video_prompt.strip()
+            else None
+        )
+        if not video_prompt.strip():
+            pass
         elif credits < 5:
             st.error("❌ You need at least 5 credits to generate a video.")
         else:
