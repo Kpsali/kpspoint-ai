@@ -6,3 +6,4 @@
    qrcode
 langchain
 langchain-community
+gTTS
