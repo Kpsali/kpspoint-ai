@@ -47,7 +47,7 @@ st.markdown(
                 position: fixed !important;
                 bottom: 10px !important;
                 left: 10px !important;
-                right: 10px !important.
+                right: 10px !important;
                 padding: 0px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
@@ -200,9 +200,15 @@ st.markdown("---")
 if ai_mode == "💬 AI Chat & File Analyzer":
     st.title("🤖 AI Assistant")
 
+    # Initialize Chat History with Memory
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
+    # Initialize Gemini Chat Session with History Memory
+    if "chat_session" not in st.session_state:
+        st.session_state.chat_session = model.start_chat(history=[])
+
+    # Display prior messages from memory
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
@@ -224,13 +230,39 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         if use_camera:
             camera_photo = st.camera_input("Capture photo")
 
-    # Voice Input simulation or Speech recognition prompt helper using HTML/JS Streamlit component trick
-    voice_text = ""
+    # --- Voice Input Feature (Speech to Text using HTML5 Web Speech API) ---
     st.markdown(
         """
-        <div style="font-size: 12px; color: #8b949e; margin-bottom: 5px;">
-            💡 Tip: You can upload images/files, snap a live photo, or type/speak your message below.
+        <div style="background: #1e212b; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #30363d;">
+            <p style="font-size: 13px; color: #8b949e; margin-bottom: 5px;">🎙️ <b>Voice Chat:</b> Click start and speak to AI</p>
+            <button onclick="startListening()" style="background-color: #238636; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold;">🎤 Start Speaking</button>
+            <span id="voiceStatus" style="font-size: 12px; color: #58a6ff; margin-left: 10px;"></span>
+            <input type="text" id="voiceResult" placeholder="Spoken text will appear here..." style="width: 100%; margin-top: 8px; background: #0e1117; color: white; border: 1px solid #30363d; padding: 6px; border-radius: 4px;">
         </div>
+        <script>
+            function startListening() {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                    alert("Speech Recognition is not supported in this browser. Try Chrome.");
+                    return;
+                }
+                const recognition = new SpeechRecognition();
+                recognition.lang = 'en-US'; // Change to 'ml-IN' for Malayalam if needed
+                recognition.onstart = function() {
+                    document.getElementById("voiceStatus").innerText = "Listening...";
+                };
+                recognition.onspeechend = function() {
+                    document.getElementById("voiceStatus").innerText = "Processing...";
+                    recognition.stop();
+                };
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    document.getElementById("voiceResult").value = transcript;
+                    document.getElementById("voiceStatus").innerText = "Done! Copy text or type below.";
+                };
+                recognition.start();
+            }
+        </script>
     """,
         unsafe_allow_html=True,
     )
@@ -251,8 +283,9 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 try:
                     file_to_send = Image.open(active_file)
                 except Exception:
-                    file_to_send = active_file  # Non-image files if supported by model
+                    file_to_send = active_file
 
+        # Append to display history
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
         )
@@ -270,11 +303,15 @@ if ai_mode == "💬 AI Chat & File Analyzer":
             with st.spinner("⏳ AI is thinking..."):
                 try:
                     if file_to_send:
+                        # For multimodal with files
                         response = model.generate_content(
                             [file_to_send, input_text]
                         )
                     else:
-                        response = model.generate_content(input_text)
+                        # Using chat session memory for text
+                        response = st.session_state.chat_session.send_message(
+                            input_text
+                        )
 
                     st.markdown(response.text)
                     st.session_state.messages.append(
