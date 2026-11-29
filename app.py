@@ -317,9 +317,10 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                         },
                     )
 
-                    video_bytes = get_image_bytes(output)
-                    st.success("✅ Cinematic Video generated successfully!")
-                    st.video(video_bytes)
-                    deduct_credits(user_email, 5)
-                except Exception as e:
-                    st.error(f"Error: {e}")
+if st.button("Generate Video", key="gen_video_btn"):
+            with st.spinner("Generating video..."):
+                ...
+                video_bytes = get_image_bytes(output)
+                st.success("✅ Cinematic Video generated successfully!")
+                st.video(video_bytes)
+                deduct_credits(user_email, 5)
