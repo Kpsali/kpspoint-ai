@@ -317,10 +317,11 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                         },
                     )
 
+try:
+        # മുകളിലുള്ള try ബ്ലോക്കിലെ കോഡ്
+        ...
+    except Exception as e:
+        st.error(f"Error: {e}")
+
 if st.button("Generate Video", key="gen_video_btn"):
-            with st.spinner("Generating video..."):
-                ...
-                video_bytes = get_image_bytes(output)
-                st.success("✅ Cinematic Video generated successfully!")
-                st.video(video_bytes)
-                deduct_credits(user_email, 5)
+    ...
