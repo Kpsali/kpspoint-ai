@@ -8,6 +8,59 @@ import qrcode
 import replicate
 import streamlit as st
 from supabase import Client, create_client
+import streamlit as st
+import os
+from supabase import create_client, Client
+import replicate
+
+# --- 1. ഏറ്റവും മുകളിൽ സെറ്റിങ്സും കീകളും ---
+os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
+
+url: str = st.secrets["SUPABASE_URL"]
+key: str = st.secrets["SUPABASE_KEY"]
+supabase: Client = create_client(url, key)
+
+# --- 2. ആപ്പിന്റെ പേര് ---
+st.title("KPSPOINT AI Studio")
+
+# --- 3. ഈ ഭാഗത്താണ് (Main Body) നമ്മൾ കൊടുത്ത പുതിയ കോഡ് പേസ്റ്റ് ചെയ്യേണ്ടത് ---
+email = st.text_input("Enter your registered Email (UPI/PayPal):")
+
+if email:
+    response = supabase.table("subscriptions").select("*").eq("email", email).execute()
+
+    if response.data:
+        user = response.data[0]
+        credits_left = user["credits"]
+
+        st.info(f"Account Active | Credits Left: {credits_left}")
+
+        if credits_left > 0:
+            prompt = st.text_input("Enter your video prompt:")
+
+            if st.button("Generate Video"):
+                with st.spinner("Generating AI video... Please wait..."):
+                    try:
+                        output = replicate.run(
+                            "black-forest-labs/flux-3",
+                            input={"prompt": prompt}
+                        )
+
+                        st.success("Video generated successfully!")
+                        st.video(output.url)
+
+                        # ക്രെഡിറ്റ് കുറയ്ക്കുന്ന ഭാഗം
+                        new_credits = credits_left - 1
+                        supabase.table("subscriptions").update({"credits": new_credits}).eq("email", email).execute()
+
+                        st.warning(f"1 credit used. Remaining credits: {new_credits}")
+
+                    except Exception as e:
+                        st.error(f"An error occurred: {e}")
+        else:
+            st.error("Your credits are finished! Please renew your subscription.")
+    else:
+        st.error("Email not found. Please make a payment first.")
 
 # --- Page Configuration & Styling (Mobile Optimized & Premium Look) ---
 st.set_page_config(
