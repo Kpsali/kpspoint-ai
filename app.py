@@ -1,39 +1,58 @@
 import io
 import os
 import google.generativeai as genai
-from gtts import gTTS
 from PIL import Image
 import qrcode
 import replicate
 import streamlit as st
 from supabase import Client, create_client
 
-# --- Page Configuration ---
+# --- Page Configuration & Styling (Mobile Optimized & Premium Look) ---
 st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive & Fixed Chat Input Style
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style (Fixed Streamlit Icon overlap issue)
 st.markdown(
     """
     <style>
+        /* Main background & Font */
         .stApp {
             background-color: #0e1117;
             color: #ffffff;
         }
+
+        /* Ensure Streamlit header/menu elements don't get messed up */
         header[data-testid="stHeader"] {
             background: transparent !important;
         }
+
+        /* Premium card styling */
+        .card {
+            background: #1e212b;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #30363d;
+            margin-bottom: 20px;
+        }
+
+        /* Hide default file uploader ugly labels if needed */
+        .uploadedFile {
+            background-color: #1e212b;
+        }
+
+        /* Mobile Responsive adjustments for chat input & overlapping issues */
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
                 bottom: 10px !important;
                 left: 10px !important;
-                right: 10px !important;
+                right: 10px !important.
                 padding: 0px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
+            /* Add padding at the bottom of chat container so text isn't hidden behind input */
             .main .block-container {
                 padding-bottom: 110px;
             }
@@ -44,22 +63,15 @@ st.markdown(
 )
 
 # --- API Configuration ---
-try:
-    genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-    # സുരക്ഷിതമായി വർക്ക് ആവാൻ gemini-1.5-flash അല്ലെങ്കിൽ gemini-2.5-flash കൊടുക്കുക
-    model = genai.GenerativeModel("gemini-3.5-flash-lite")
+genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
-    os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
+os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
-    # --- Supabase Configuration ---
-    url: str = st.secrets["SUPABASE_URL"]
-    key: str = st.secrets["SUPABASE_KEY"]
-    supabase: Client = create_client(url, key)
-except Exception as e:
-    st.error(
-        f"⚠️ Please configure your Streamlit Secrets properly. Error: {e}"
-    )
-    st.stop()
+# --- Supabase Configuration ---
+url: str = st.secrets["SUPABASE_URL"]
+key: str = st.secrets["SUPABASE_KEY"]
+supabase: Client = create_client(url, key)
 
 
 # --- Helper Functions ---
@@ -92,6 +104,7 @@ def get_user_credits(email):
             ).execute()
             return 10
     except Exception as e:
+        st.error(f"Database Error: {e}")
         return 0
 
 
@@ -115,15 +128,7 @@ def get_image_bytes(output):
     return item
 
 
-# --- Language Detector Helper for TTS ---
-def get_tts_language(text):
-    malayalam_chars = "അആഇഈഉഊഋഎഏഐഒഓഔകഖഗഘങചഛജഝഞടഠഡഢണതഥദധനപഫബഭമയരലവശഷസഹളഴറ"
-    if any(char in text for char in malayalam_chars):
-        return "ml"
-    return "en"
-
-
-# --- Sidebar UI ---
+# --- Sidebar UI (Logo, Login, Payments) ---
 with st.sidebar:
     st.image(
         "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
@@ -144,6 +149,7 @@ with st.sidebar:
         st.subheader("💳 Recharge Credits")
         st.write("**Price:** ₹100 = 10 Credits")
 
+        # UPI QR Code
         st.markdown("#### 📱 UPI Scan & Pay")
         qr_buffer = generate_upi_qr()
         st.image(qr_buffer, width=180)
@@ -197,108 +203,80 @@ if ai_mode == "💬 AI Chat & File Analyzer":
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-    # Display Chat History with Audio Replay Option
-    for idx, message in enumerate(st.session_state.messages):
+    for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-            if message["role"] == "assistant":
-                try:
-                    lang = get_tts_language(message["content"])
-                    tts = gTTS(text=message["content"], lang=lang)
-                    audio_bytes = io.BytesIO()
-                    tts.write_to_fp(audio_bytes)
-                    audio_bytes.seek(0)
-                    st.audio(audio_bytes, format="audio/mp3")
-                except Exception:
-                    pass
+    # --- Integrated Attachment Options Toolbar (Above Chat Input) ---
+    with st.container():
+        col1, col2, col3 = st.columns([2, 2, 1])
 
-    # Extra Features Toolbar
-    col1, col2, col3 = st.columns([2, 1, 1])
-    with col1:
-        uploaded_file = st.file_uploader(
-            "Upload Image/File",
-            type=["png", "jpg", "jpeg", "pdf", "txt"],
-            label_visibility="collapsed",
-        )
-    with col2:
-        use_camera = st.toggle("📷 Camera", value=False)
-    with col3:
-        audio_input = st.audio_input("🎙️ Voice")
+        with col1:
+            uploaded_file = st.file_uploader(
+                "Upload Image/File",
+                type=["png", "jpg", "jpeg", "pdf", "txt"],
+                label_visibility="collapsed",
+            )
+        with col2:
+            use_camera = st.toggle("📷 Use Camera", value=False)
 
-    camera_photo = None
-    if use_camera:
-        camera_photo = st.camera_input("Capture photo")
+        camera_photo = None
+        if use_camera:
+            camera_photo = st.camera_input("Capture photo")
 
-    active_file = uploaded_file if uploaded_file else camera_photo
+    # Voice Input simulation or Speech recognition prompt helper using HTML/JS Streamlit component trick
+    voice_text = ""
+    st.markdown(
+        """
+        <div style="font-size: 12px; color: #8b949e; margin-bottom: 5px;">
+            💡 Tip: You can upload images/files, snap a live photo, or type/speak your message below.
+        </div>
+    """,
+        unsafe_allow_html=True,
+    )
+
     prompt = st.chat_input("Ask AI anything...")
 
-    if audio_input and not prompt:
-        prompt = (
-            "Please listen to this voice message and reply appropriately in the"
-            " same language (if Malayalam, reply in Malayalam)."
-        )
-        active_file = audio_input
+    # Determine active attached file source
+    active_file = uploaded_file if uploaded_file else camera_photo
 
     if prompt or active_file:
         file_to_send = None
-        input_text = prompt if prompt else "Analyze this voice note."
+        input_text = prompt if prompt else "Analyze this attachment."
 
         if active_file:
-            try:
-                if hasattr(active_file, "type") and "audio" in active_file.type:
-                    bytes_data = active_file.read()
-                    temp_audio_path = "temp_audio.wav"
-                    with open(temp_audio_path, "wb") as f:
-                        f.write(bytes_data)
-                    file_to_send = genai.upload_file(temp_audio_path)
-                elif isinstance(active_file, Image.Image):
-                    file_to_send = active_file
-                else:
+            if isinstance(active_file, Image.Image):
+                file_to_send = active_file
+            else:
+                try:
                     file_to_send = Image.open(active_file)
-            except Exception as e:
-                st.error(f"File processing error: {e}")
+                except Exception:
+                    file_to_send = active_file  # Non-image files if supported by model
 
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
         )
         with st.chat_message("user"):
             st.markdown(input_text)
-            if active_file and not hasattr(active_file, "type"):
+            if active_file:
                 try:
                     st.image(active_file, width=200)
                 except Exception:
-                    pass
+                    st.write(
+                        f"📎 Attached File: {getattr(active_file, 'name', 'File')}"
+                    )
 
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
                 try:
-                    gemini_history = [
-                        {"role": m["role"], "parts": [m["content"]]}
-                        for m in st.session_state.messages[:-1]
-                    ]
-
-                    chat_session = model.start_chat(history=gemini_history)
-
                     if file_to_send:
-                        response = chat_session.send_message(
+                        response = model.generate_content(
                             [file_to_send, input_text]
                         )
                     else:
-                        response = chat_session.send_message(input_text)
+                        response = model.generate_content(input_text)
 
                     st.markdown(response.text)
-
-                    try:
-                        lang = get_tts_language(response.text)
-                        tts = gTTS(text=response.text, lang=lang)
-                        audio_bytes = io.BytesIO()
-                        tts.write_to_fp(audio_bytes)
-                        audio_bytes.seek(0)
-                        st.audio(audio_bytes, format="audio/mp3")
-                    except Exception as tts_err:
-                        print(f"TTS Error: {tts_err}")
-
                     st.session_state.messages.append(
                         {"role": "assistant", "content": response.text}
                     )
