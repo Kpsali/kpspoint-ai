@@ -169,7 +169,7 @@ def get_user_credits(email):
 def deduct_credits(email, amount):
     current_credits = get_user_credits(email)
     new_credits = current_credits - amount
-  supabase.table("subscriptions").update({"credits": new_credits}).eq(
+    supabase.table("subscriptions").update({"credits": new_credits}).eq(
         "email", email
     ).execute()
     return new_credits
