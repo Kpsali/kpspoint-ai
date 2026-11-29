@@ -38,7 +38,7 @@ if email:
         if credits_left > 0:
             prompt = st.text_input("Enter your video prompt:")
 
-            if st.button("Generate Video"):
+            if st.button("Generate Video1"):
                 with st.spinner("Generating AI video... Please wait..."):
                     try:
                         output = replicate.run(
@@ -436,7 +436,7 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         placeholder="e.g., Cinematic drone shot flying through a neon-lit futuristic city",
     )
 
-    if st.button("Generate Video 🎬"):
+    if st.button("Generate Video2🎬"):
         if not video_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < 5:
@@ -480,7 +480,7 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
 prompt = st.text_input("Enter your prompt:", "a home video of a futuristic san francisco with people riding hoverboards")
 
 # ബട്ടൺ ക്ലിക്ക് ചെയ്യുമ്പോൾ വർക്ക് ചെയ്യാൻ
-if st.button("Generate Video"):
+if st.button("Generate Video3"):
     with st.spinner("Generating video, please wait..."):
         try:
             input_data = {
