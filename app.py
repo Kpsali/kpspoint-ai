@@ -46,7 +46,8 @@ st.markdown(
 # --- API Configuration (Using st.secrets securely) ---
 try:
     genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-    model = genai.GenerativeModel("gemini-3.5-flash-lite")
+    # മികച്ച ഫലങ്ങൾക്കായി gemini-1.5-flash അല്ലെങ്കിൽ gemini-2.5-flash ഉപയോഗിക്കുക
+    model = genai.GenerativeModel("gemini-1.5-flash")
 
     os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
@@ -112,6 +113,15 @@ def get_image_bytes(output):
     if hasattr(item, "read"):
         return item.read()
     return item
+
+
+# --- மொழி கண்டறியும் (Language detector helper for TTS) ---
+def get_tts_language(text):
+    # ലളിതമായ രീതിയിൽ മലയാളം അക്ഷരങ്ങൾ ഉണ്ടോ എന്ന് നോക്കുന്നു
+    malayalam_chars = "അആഇഈഉഊഋഎഏഐഒഓഔകഖഗഘങചഛജഝഞടഠഡഢണതഥദധനപഫബഭമയരലവശഷസഹളഴറ"
+    if any(char in text for char in malayalam_chars):
+        return "ml"
+    return "en"  # ഡിഫോൾട്ട് ഇംഗ്ലീഷ്
 
 
 # --- Sidebar UI ---
@@ -193,10 +203,10 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-            # Add Text-to-Speech audio player for assistant messages
             if message["role"] == "assistant":
                 try:
-                    tts = gTTS(text=message["content"], lang="en")
+                    lang = get_tts_language(message["content"])
+                    tts = gTTS(text=message["content"], lang=lang)
                     audio_bytes = io.BytesIO()
                     tts.write_to_fp(audio_bytes)
                     audio_bytes.seek(0)
@@ -204,7 +214,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 except Exception:
                     pass
 
-    # Extra Features Toolbar (File Upload, Camera Toggle, Voice Input)
+    # Extra Features Toolbar
     col1, col2, col3 = st.columns([2, 1, 1])
     with col1:
         uploaded_file = st.file_uploader(
@@ -215,7 +225,6 @@ if ai_mode == "💬 AI Chat & File Analyzer":
     with col2:
         use_camera = st.toggle("📷 Camera", value=False)
     with col3:
-        # Streamlit built-in audio input for Voice chat
         audio_input = st.audio_input("🎙️ Voice")
 
     camera_photo = None
@@ -223,32 +232,37 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         camera_photo = st.camera_input("Capture photo")
 
     active_file = uploaded_file if uploaded_file else camera_photo
-
-    # Handle chat input or voice input
     prompt = st.chat_input("Ask AI anything...")
 
-    # If audio input is given, we can simulate or handle it (Note: audio_input gives a file-like object)
+    # വോയ്സ് ഇൻപുട്ട് വന്നിട്ടുണ്ടെങ്കിൽ അതിനെ ജെമിനിക്ക് മനസ്സിലാകുന്ന രീതിയിലേക്ക് മാറ്റുന്നു
     if audio_input and not prompt:
-        prompt = "Please analyze this voice message and reply."
+        prompt = (
+            "Please listen to this voice message and reply appropriately in the"
+            " same language (if Malayalam, reply in Malayalam)."
+        )
         active_file = audio_input
 
     if prompt or active_file:
         file_to_send = None
-        input_text = prompt if prompt else "Analyze this attachment."
+        input_text = prompt if prompt else "Analyze this voice note."
 
+        # ഫയൽ ഹാൻഡ്‌ലിംഗ് (ഓഡിയോ അല്ലെങ്കിൽ ഇമേജ്)
         if active_file:
             try:
-                if isinstance(active_file, Image.Image):
+                if hasattr(active_file, "type") and "audio" in active_file.type:
+                    # GenAI SDK-ലേക്ക് ഓഡിയോ ബൈറ്റ്‌സ് അയക്കാൻ genai.upload_file ഉപയോഗിക്കാം അല്ലെങ്കിൽ inline ഡാറ്റ
+                    bytes_data = active_file.read()
+                    # ജെമിനിക്ക് വേണ്ടി ടെംപററി ഫയൽ ആയി സേവ് ചെയ്ത് അപ്ലോഡ് ചെയ്യാം
+                    temp_audio_path = "temp_audio.wav"
+                    with open(temp_audio_path, "wb") as f:
+                        f.write(bytes_data)
+                    file_to_send = genai.upload_file(temp_audio_path)
+                elif isinstance(active_file, Image.Image):
                     file_to_send = active_file
-                elif (
-                    hasattr(active_file, "type")
-                    and "audio" in active_file.type
-                ):
-                    file_to_send = active_file  # Audio file handling
                 else:
                     file_to_send = Image.open(active_file)
-            except Exception:
-                file_to_send = active_file
+            except Exception as e:
+                st.error(f"File processing error: {e}")
 
         st.session_state.messages.append(
             {"role": "user", "content": input_text}
@@ -272,6 +286,7 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                     chat_session = model.start_chat(history=gemini_history)
 
                     if file_to_send:
+                        # ഓഡിയോയോ ഫോട്ടോയോ ഒപ്പം ടെക്സ്റ്റും അയക്കുന്നു
                         response = chat_session.send_message(
                             [file_to_send, input_text]
                         )
@@ -280,15 +295,16 @@ if ai_mode == "💬 AI Chat & File Analyzer":
 
                     st.markdown(response.text)
 
-                    # Play audio response directly
+                    # ഏത് ഭാഷയാണെന്ന് കണ്ടുപിടിച്ച് (ഉദാഹരണത്തിന് മലയാളം) അതേ ശൈലിയിൽ സൗണ്ട് പ്ലേ ചെയ്യുന്നു
                     try:
-                        tts = gTTS(text=response.text, lang="en")
+                        lang = get_tts_language(response.text)
+                        tts = gTTS(text=response.text, lang=lang)
                         audio_bytes = io.BytesIO()
                         tts.write_to_fp(audio_bytes)
                         audio_bytes.seek(0)
                         st.audio(audio_bytes, format="audio/mp3")
-                    except Exception:
-                        pass
+                    except Exception as tts_err:
+                        print(TTS Error: {tts_err})
 
                     st.session_state.messages.append(
                         {"role": "assistant", "content": response.text}
