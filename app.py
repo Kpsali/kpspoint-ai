@@ -2,12 +2,6 @@ import streamlit as st
 import replicate
 import fal_client
 
-# --- API Configuration ---
-genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
-
-# Fal.ai API Key സെറ്റ് ചെയ്യുന്നു
-os.environ["FAL_KEY"] = st.secrets["FAL_KEY"]
 import io
 import os
 import google.generativeai as genai
