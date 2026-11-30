@@ -229,9 +229,9 @@ if ai_mode == "💬 AI Chat & Voice":
             if audio_value:
                 st.audio(audio_value)
 
-        if voice_reply:
-        st.session_state.messages.append({"role": "assistant", "content": voice_reply})
-        with st.chat_message("assistant"):
+       if voice_reply:
+    st.session_state.messages.append({"role": "assistant", "content": voice_reply})
+    with st.chat_message("assistant"):
         st.markdown(voice_reply)
 
         with st.chat_message("assistant"):
