@@ -351,7 +351,7 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                         input_data["input_image"] = uploaded_image
 
                     # Replicate API കോൾ (Stable Video Diffusion മോഡൽ)
-                 try:
+        
                     output = replicate.run(
                         "stability-ai/stable-video-diffusion:3f0457e4619daac512030b4625b0cdd956494e45d1f87b8d7ef2b2d30801643a",
                         input=input_data,
