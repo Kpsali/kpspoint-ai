@@ -58,7 +58,7 @@ if "FAL_API_KEY" in st.secrets:
 
 # --- Supabase Configuration ---
 url: str = st.secrets["SUPABASE_URL"]
-key: str = st.secrets["SUPABASE_KEY"]  
+key: str = st.secrets["SUPABASE_KEY"]
 supabase: Client = create_client(url, key)
 
 # --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
@@ -72,7 +72,7 @@ CORE RULES:
 
 model = genai.GenerativeModel(
     model_name="gemini-3.5-flash-lite",
-    system_instruction=SYSTEM_INSTRUCTION
+    system_instruction=SYSTEM_INSTRUCTION,
 )
 
 # --- Helper Functions ---
@@ -125,7 +125,7 @@ with st.sidebar:
         width=200,
     )
     st.title("KPSPOINT AI")
-st.markdown("---")
+    st.markdown("---")
 
     st.subheader("🔐 Login / Sign Up")
     user_email = st.text_input("Enter your email to start:")
@@ -179,7 +179,7 @@ ai_mode = st.radio(
         "💬 AI Chat & Voice",
         "🎨 Fal.ai Text-to-Image (1 Credit)",
         "🎥 Fal.ai Text-to-Video (5 Credits)",
-        "🖼️ Fal.ai Image-to-Video (5 Credits)"
+        "🖼️ Fal.ai Image-to-Video (5 Credits)",
     ],
     horizontal=True,
 )
@@ -196,6 +196,9 @@ if ai_mode == "💬 AI Chat & Voice":
     if "chat_session" not in st.session_state:
         st.session_state.chat_session = model.start_chat(history=[])
 
+    if "last_audio_id" not in st.session_state:
+        st.session_state.last_audio_id = None
+
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
@@ -203,45 +206,51 @@ if ai_mode == "💬 AI Chat & Voice":
     # Voice Input Feature using Streamlit Audio Input
     st.markdown("### 🎙️ Voice Input")
     audio_value = st.audio_input("Record your voice prompt:")
-
     prompt = st.chat_input("Ask AI anything...")
 
-    input_text = prompt
-    voice_reply = None
+    new_audio = False
+    if audio_value is not None:
+        current_audio_id = getattr(audio_value, "file_id", None) or len(
+            audio_value.getvalue()
+        )
+        if current_audio_id != st.session_state.last_audio_id:
+            st.session_state.last_audio_id = current_audio_id
+            new_audio = True
 
-if audio_value is not None:
-    audio_bytes = audio_value.getvalue()
-    mime_type = getattr(audio_value, "type", None) or "audio/wav"
-
-    response = model.generate_content([
-        {"mime_type": mime_type, "data": audio_bytes},
-        "Answer this voice note.",
-    ])
-    voice_reply = response.text
-
-if voice_reply:
-    st.session_state.messages.append({"role": "assistant", "content": voice_reply})
-    with st.chat_message("assistant"):
-        st.markdown(voice_reply)
+    if new_audio:
+        st.session_state.messages.append({"role": "user", "content": "🎙️ [Voice Input]"})
+        with st.chat_message("user"):
+            st.audio(audio_value)
 
         with st.chat_message("assistant"):
-        with st.spinner("⏳ AI is thinking..."):
-        try:
-        if audio_value is not None:
-        if audio_value is not None:
-        audio_bytes = audio_value.getvalue()
-        mime_type = getattr(audio_value, "type", None) or "audio/wav"
-
-        response = model.generate_content([
-            {"mime_type": mime_type, "data": audio_bytes},
-            "Answer this voice note.",
-        ])
-        st.markdown(response.text)
-                    else:
-                        response = st.session_state.chat_session.send_message(input_text)
-
+            with st.spinner("⏳ AI is thinking..."):
+                try:
+                    audio_bytes = audio_value.getvalue()
+                    mime_type = getattr(audio_value, "type", None) or "audio/wav"
+                    response = model.generate_content([
+                        {"mime_type": mime_type, "data": audio_bytes},
+                        "Listen to this audio query and answer accordingly in Pure Malayalam script.",
+                    ])
                     st.markdown(response.text)
-                    st.session_state.messages.append({"role": "assistant", "content": response.text})
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": response.text}
+                    )
+                except Exception as e:
+                    st.error(f"Error: {e}")
+
+    elif prompt:
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+
+        with st.chat_message("assistant"):
+            with st.spinner("⏳ AI is thinking..."):
+                try:
+                    response = st.session_state.chat_session.send_message(prompt)
+                    st.markdown(response.text)
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": response.text}
+                    )
                 except Exception as e:
                     st.error(f"Error: {e}")
 
@@ -250,14 +259,16 @@ elif ai_mode == "🎨 Fal.ai Text-to-Image (1 Credit)":
     st.title("🎨 Fal.ai Text-to-Image Generator")
     st.write("Generate high-quality images using Fal.ai Flux")
 
-    img_prompt = st.text_input("Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city")
+    img_prompt = st.text_input(
+        "Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city"
+    )
 
     aspect_ratio = st.selectbox(
         "Select Image Size / Aspect Ratio:",
-        ("Square (1:1)", "Landscape (16:9)", "Portrait (9:16)")
+        ("Square (1:1)", "Landscape (16:9)", "Portrait (9:16)"),
     )
 
-    if st.button("Generate Image 🖼️"):
+    if st.button("Generate Image 🖼️", key="btn_gen_img"):
         if not img_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < 1:
@@ -273,7 +284,9 @@ elif ai_mode == "🎨 Fal.ai Text-to-Image (1 Credit)":
                     else:
                         arguments["image_size"] = "square_hd"
 
-                    handler = fal_client.submit("fal-ai/flux/schnell", arguments=arguments)
+                    handler = fal_client.submit(
+                        "fal-ai/flux/schnell", arguments=arguments
+                    )
                     result = handler.get()
                     image_url = result["images"][0]["url"]
 
@@ -288,14 +301,16 @@ elif ai_mode == "🎥 Fal.ai Text-to-Video (5 Credits)":
     st.title("🎥 Fal.ai Text-to-Video Generator")
     st.write("Generate cinematic videos from text using Fal.ai")
 
-    video_prompt = st.text_input("Enter video prompt:", placeholder="e.g., Drone shot over mountains, 4k")
+    video_prompt = st.text_input(
+        "Enter video prompt:", placeholder="e.g., Drone shot over mountains, 4k"
+    )
 
     v_resolution = st.selectbox(
         "Select Video Resolution / Size:",
-        ("Landscape (1280x720)", "Portrait (720x1280)")
+        ("Landscape (1280x720)", "Portrait (720x1280)"),
     )
 
-    if st.button("Generate Video 🎬"):
+    if st.button("Generate Video 🎬", key="btn_t2v"):
         if not video_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < 5:
@@ -303,7 +318,6 @@ elif ai_mode == "🎥 Fal.ai Text-to-Video (5 Credits)":
         else:
             with st.spinner("⏳ Generating video (This may take a minute)..."):
                 try:
-                    # LTX-Video or Minimax via fal-ai can be used
                     arguments = {"prompt": video_prompt.strip()}
                     if "720x1280" in v_resolution:
                         arguments["width"] = 720
@@ -312,7 +326,9 @@ elif ai_mode == "🎥 Fal.ai Text-to-Video (5 Credits)":
                         arguments["width"] = 1280
                         arguments["height"] = 720
 
-                    handler = fal_client.submit("fal-ai/ltx-video", arguments=arguments)
+                    handler = fal_client.submit(
+                        "fal-ai/ltx-video", arguments=arguments
+                    )
                     result = handler.get()
                     video_url = result["video"]["url"]
 
@@ -327,13 +343,18 @@ elif ai_mode == "🖼️ Fal.ai Image-to-Video (5 Credits)":
     st.title("🖼️ Fal.ai Image-to-Video Generator")
     st.write("Animate your uploaded image using Fal.ai")
 
-    i2v_prompt = st.text_input("Enter animation prompt (Optional):", placeholder="e.g., Make water flow and wind blow")
-    uploaded_i2v = st.file_uploader("Upload Image to Animate:", type=["jpg", "jpeg", "png"])
+    i2v_prompt = st.text_input(
+        "Enter animation prompt (Optional):",
+        placeholder="e.g., Make water flow and wind blow",
+    )
+    uploaded_i2v = st.file_uploader(
+        "Upload Image to Animate:", type=["jpg", "jpeg", "png"]
+    )
 
     if uploaded_i2v is not None:
         st.image(uploaded_i2v, caption="Source Image", width=300)
 
-    if st.button("Animate Image 🚀"):
+    if st.button("Animate Image 🚀", key="btn_i2v"):
         if uploaded_i2v is None:
             st.warning("Please upload an image first!")
         elif credits < 5:
@@ -341,15 +362,16 @@ elif ai_mode == "🖼️ Fal.ai Image-to-Video (5 Credits)":
         else:
             with st.spinner("⏳ Animating image... Please wait..."):
                 try:
-                    # Upload image to fal storage first
                     image_url = fal_client.upload(uploaded_i2v)
 
                     handler = fal_client.submit(
                         "fal-ai/stable-video-diffusion",
                         arguments={
-                            "prompt": i2v_prompt.strip() if i2v_prompt else "high quality animation",
-                            "image_url": image_url
-                        }
+                            "prompt": i2v_prompt.strip()
+                            if i2v_prompt
+                            else "high quality animation",
+                            "image_url": image_url,
+                        },
                     )
                     result = handler.get()
                     output_video_url = result["video"]["url"]
