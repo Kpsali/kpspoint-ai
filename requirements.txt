@@ -7,3 +7,4 @@
 langchain
 langchain-community
 gTTS
+fal-client
