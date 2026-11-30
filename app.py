@@ -207,7 +207,7 @@ if ai_mode == "💬 AI Chat & Voice":
     prompt = st.chat_input("Ask AI anything...")
 
     input_text = prompt
-  voice_reply = None
+    voice_reply = None
 
 if audio_value is not None:
     audio_bytes = audio_value.getvalue()
