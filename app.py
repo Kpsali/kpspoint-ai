@@ -365,7 +365,7 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                     # code that may fail
                 except Exception as e:
                     st.error(f"An error occurred: {e}")
-video_bytes = get_image_bytes(output)
+                    video_bytes = get_image_bytes(output)
                     st.success("✅ Video generated successfully!")
                     st.video(video_bytes)
                     deduct_credits(user_email, 5)
