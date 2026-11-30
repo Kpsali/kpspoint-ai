@@ -298,6 +298,27 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         placeholder="e.g., Cinematic drone shot flying through a neon-lit futuristic city",
     )
 
+    # ഉപയോക്താവിന് സൈസ് തിരഞ്ഞെടുക്കാൻ സെലക്റ്റ് ബോക്സ് നൽകുന്നു
+    size_option = st.selectbox(
+        "Select Video Resolution & Aspect Ratio:",
+        (
+            "Landscape (576 x 320) - Default",
+            "Landscape HD (1024 x 576)",
+            "Portrait / Reels (576 x 1024)",
+            "Square (512 x 512)"
+        )
+    )
+
+    # ഉപയോക്താവ് തിരഞ്ഞെടുക്കുന്ന ഓപ്ഷന് അനുസരിച്ച് Width ഉം Height ഉം സെറ്റ് ചെയ്യുന്നു
+    if "1024 x 576" in size_option:
+        width, height = 1024, 576
+    elif "576 x 1024" in size_option:
+        width, height = 576, 1024
+    elif "512 x 512" in size_option:
+        width, height = 512, 512
+    else:
+        width, height = 576, 320
+
     if st.button("Generate Video 🎬"):
         if not video_prompt.strip():
             st.warning("Please enter a prompt!")
@@ -310,10 +331,10 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                         "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
                         input={
                             "prompt": video_prompt.strip(),
-                            "fps": 16,
-                            "num_frames": 16,
-                            "width": 576,
-                            "height": 320
+                            "fps": 24,          # സ്മൂത്ത്നെസിനായി 24 ആക്കി മാറ്റാം
+                            "num_frames": 24,   # ഫ്രെയിം കൂട്ടാം (ആവശ്യാനുസരണം മാറ്റാം)
+                            "width": width,     # ഉപയോക്താവ് തിരഞ്ഞെടുത്ത വിഡ്ത്
+                            "height": height    # ഉപയോക്താവ് തിരഞ്ഞെടുത്ത ഹൈറ്റ്
                         },
                     )
 
