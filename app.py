@@ -126,10 +126,16 @@ def get_image_bytes(output):
     return item
 
 # --- Sidebar UI ---
+# സൈഡ്‌ബാറിൽ സർവീസ് തിരഞ്ഞെടുക്കാനുള്ള റേഡിയോ ബട്ടൺ നൽകുന്നു
 with st.sidebar:
-    st.image(
-        "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
-        width=200,
+    st.title("KPSPOINT AI Studio")
+    ai_mode = st.radio(
+        "Choose Service:",
+        [
+            "💬 AI Chat & File Analyzer",
+            "🎨 Image Generator (1 Credit)",
+            "🎥 Video Generator (5 Credits)"
+        ]
     )
     st.title("KPSPOINT AI")
     st.markdown("---")
