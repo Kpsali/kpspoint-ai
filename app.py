@@ -127,7 +127,7 @@ with st.sidebar:
     st.title("KPSPOINT AI")
 st.markdown("---")
 
- st.subheader("🔐 Login / Sign Up")
+    st.subheader("🔐 Login / Sign Up")
     user_email = st.text_input("Enter your email to start:")
 
     if user_email:
