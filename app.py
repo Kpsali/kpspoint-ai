@@ -209,7 +209,14 @@ if ai_mode == "💬 AI Chat & Voice":
     # If audio is recorded, convert or process it (Gemini supports audio directly)
     input_text = prompt
     if audio_value is not None:
-      response = model.generate_content([audio_value, "Answer this voice note."])
+     if audio_value is not None:
+    audio_bytes = audio_value.getvalue()
+    mime_type = getattr(audio_value, "type", None) or "audio/wav"
+
+    response = model.generate_content([
+        {"mime_type": mime_type, "data": audio_bytes},
+        "Answer this voice note.",
+    ])
 
     if input_text or audio_value:
         st.session_state.messages.append({"role": "user", "content": prompt if prompt else "🎙️ [Voice Input]"})
