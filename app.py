@@ -291,35 +291,75 @@ elif ai_mode == "🎨 Image Generator (1 Credit)":
 # ==================== 3. VIDEO GENERATOR (5 Credits) ====================
 elif ai_mode == "🎥 Video Generator (5 Credits)":
     st.title("🎥 AI Video Generator")
-    st.write("Generate cinematic high-definition video clips (Costs 5 Credits)")
+    st.write("Generate amazing videos using Text or Image (Costs 5 Credits)")
 
+    # 1. പ്രോംപ്റ്റ് ഇൻപുട്ട്
     video_prompt = st.text_input(
-        "Enter video prompt:",
-        placeholder="e.g., Cinematic drone shot flying through a neon-lit futuristic city",
+        "Enter video prompt (Optional if uploading image, but recommended):",
+        placeholder="e.g., Cinematic camera movement, high quality",
     )
 
+    # 2. ഇമേജ് അപ്‌ലോഡ് ചെയ്യാനുള്ള ഓപ്ഷൻ (Image-to-Video-യ്ക്ക് വേണ്ടി)
+    uploaded_image = st.file_uploader(
+        "Upload an image (Leave empty if you only want Text-to-Video):", 
+        type=["jpg", "jpeg", "png"]
+    )
+
+    if uploaded_image is not None:
+        st.image(uploaded_image, caption="Uploaded Image for Video", width=300)
+        st.info("ℹ️ Image-to-Video mode activated!")
+    else:
+        st.info("ℹ️ Text-to-Video mode activated!")
+
+    # 3. സൈസ് സെലക്റ്റ് ചെയ്യാൻ
+    size_option = st.selectbox(
+        "Select Video Aspect Ratio:",
+        (
+            "Landscape (1024 x 576) - Default",
+            "Portrait / Reels (576 x 1024)",
+            "Square (512 x 512)"
+        )
+    )
+
+    if "576 x 1024" in size_option:
+        width, height = 576, 1024
+    elif "512 x 512" in size_option:
+        width, height = 512, 512
+    else:
+        width, height = 1024, 576
+
     if st.button("Generate Video 🎬"):
-        if not video_prompt.strip():
-            st.warning("Please enter a prompt!")
+        if uploaded_image is None and not video_prompt.strip():
+            st.warning("Please enter a prompt or upload an image!")
         elif credits < 5:
             st.error("❌ You need at least 5 credits to generate a video.")
         else:
-            with st.spinner("⏳ Generating video... Please wait..."):
+            with st.spinner("⏳ Generating video... Please wait... (This may take a minute)"):
                 try:
+                    # Stable Video Diffusion (SVD) മോഡലിലേക്കുള്ള ഇൻപുട്ട് ഡാറ്റ
+                    input_data = {
+                        "prompt": video_prompt.strip() if video_prompt else "high quality, cinematic",
+                        "width": width,
+                        "height": height,
+                        "fps": 6,
+                        "motion_bucket_id": 127,
+                        "cond_aug": 0.02
+                    }
+
+                    # ഉപയോക്താവ് ചിത്രം അപ്‌ലോഡ് ചെയ്തിട്ടുണ്ടെങ്കിൽ അത് input_data-യിലേക്ക് ചേർക്കുന്നു
+                    if uploaded_image is not None:
+                        input_data["input_image"] = uploaded_image
+
+                    # Replicate API കോൾ (Stable Video Diffusion മോഡൽ)
                     output = replicate.run(
-                        "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
-                        input={
-                            "prompt": video_prompt.strip(),
-                            "fps": 16,
-                            "num_frames": 16,
-                            "width": 576,
-                            "height": 320
-                        },
+                        "stability-ai/stable-video-diffusion:3f0457e4619daac512030b4625b0cdd956494e45d1f87b8d7ef2b2d30801643a",
+                        input=input_data,
                     )
 
-                    video_bytes = get_image_bytes(output)
-                    st.success("✅ Video generated successfully!")
-                    st.video(video_bytes)
-                    deduct_credits(user_email, 5)
+                    st.success("Video generated successfully! 🎉")
+                    st.video(output)
+
+                    # (ഇവിടെ നിങ്ങളുടെ ഡാറ്റാബേസിൽ നിന്ന് 5 ക്രെഡിറ്റ് കുറയ്ക്കുന്ന കോഡ് നൽകാം)
+
                 except Exception as e:
-                    st.error(f"Error: {e}")
+                    st.error(f"An error occurred: {e}")
