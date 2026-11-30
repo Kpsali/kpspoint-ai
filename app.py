@@ -234,11 +234,11 @@ if ai_mode == "💬 AI Chat & Voice":
             with st.chat_message("assistant"):
                 st.markdown(voice_reply)
 
-        with st.chat_message("assistant"):
-            with st.spinner("⏳ AI is thinking..."):
-                try:
-                    if audio_value is not None:
-                        if audio_value is not None:
+      with st.chat_message("assistant"):
+       with st.spinner("⏳ AI is thinking..."):
+       try:
+        if audio_value is not None:
+        if audio_value is not None:
         audio_bytes = audio_value.getvalue()
         mime_type = getattr(audio_value, "type", None) or "audio/wav"
 
