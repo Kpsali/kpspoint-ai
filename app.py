@@ -196,7 +196,7 @@ if ai_mode == "💬 AI Chat & Voice":
     if "chat_session" not in st.session_state:
         st.session_state.chat_session = model.start_chat(history=[])
 
-    for message in st.session_state.messages:
+  for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
@@ -206,25 +206,33 @@ if ai_mode == "💬 AI Chat & Voice":
 
     prompt = st.chat_input("Ask AI anything...")
 
-    # If audio is recorded, convert or process it (Gemini supports audio directly)
     input_text = prompt
-    if audio_value is not None:
-     if audio_value is not None:
-    audio_bytes = audio_value.getvalue()
-    mime_type = getattr(audio_value, "type", None) or "audio/wav"
+    voice_reply = None
 
-    response = model.generate_content([
-        {"mime_type": mime_type, "data": audio_bytes},
-        "Answer this voice note.",
-    ])
+    if audio_value is not None:
+        audio_bytes = audio_value.getvalue()
+        mime_type = getattr(audio_value, "type", None) or "audio/wav"
+
+        response = model.generate_content([
+            {"mime_type": mime_type, "data": audio_bytes},
+            "Answer this voice note.",
+        ])
+        voice_reply = response.text
 
     if input_text or audio_value:
-        st.session_state.messages.append({"role": "user", "content": prompt if prompt else "🎙️ [Voice Input]"})
+        st.session_state.messages.append(
+            {"role": "user", "content": prompt if prompt else "🎙️ [Voice Input]"}
+        )
         with st.chat_message("user"):
             if prompt:
                 st.markdown(prompt)
             if audio_value:
                 st.audio(audio_value)
+
+        if voice_reply:
+            st.session_state.messages.append({"role": "assistant", "content": voice_reply})
+            with st.chat_message("assistant"):
+                st.markdown(voice_reply)
 
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
