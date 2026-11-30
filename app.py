@@ -207,29 +207,19 @@ if ai_mode == "💬 AI Chat & Voice":
     prompt = st.chat_input("Ask AI anything...")
 
     input_text = prompt
-    voice_reply = None
+  voice_reply = None
 
-    if audio_value is not None:
-        audio_bytes = audio_value.getvalue()
-        mime_type = getattr(audio_value, "type", None) or "audio/wav"
+if audio_value is not None:
+    audio_bytes = audio_value.getvalue()
+    mime_type = getattr(audio_value, "type", None) or "audio/wav"
 
-        response = model.generate_content([
-            {"mime_type": mime_type, "data": audio_bytes},
-            "Answer this voice note.",
-        ])
-        voice_reply = response.text
+    response = model.generate_content([
+        {"mime_type": mime_type, "data": audio_bytes},
+        "Answer this voice note.",
+    ])
+    voice_reply = response.text
 
-    if input_text or audio_value:
-        st.session_state.messages.append(
-            {"role": "user", "content": prompt if prompt else "🎙️ [Voice Input]"}
-        )
-        with st.chat_message("user"):
-            if prompt:
-                st.markdown(prompt)
-            if audio_value:
-                st.audio(audio_value)
-
-       if voice_reply:
+if voice_reply:
     st.session_state.messages.append({"role": "assistant", "content": voice_reply})
     with st.chat_message("assistant"):
         st.markdown(voice_reply)
