@@ -53,6 +53,8 @@ st.markdown(
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
+if "FAL_API_KEY" in st.secrets:
+    os.environ["FAL_KEY"] = st.secrets["FAL_API_KEY"]
 
 # --- Supabase Configuration ---
 url: str = st.secrets["SUPABASE_URL"]
@@ -116,16 +118,6 @@ def deduct_credits(email, amount):
     ).execute()
     return new_credits
 
-def get_image_bytes(output):
-    item = (
-        output[0]
-        if isinstance(output, (list, tuple)) and len(output) > 0
-        else output
-    )
-    if hasattr(item, "read"):
-        return item.read()
-    return item
-
 # --- Sidebar UI ---
 with st.sidebar:
     st.image(
@@ -184,18 +176,19 @@ if credits <= 0:
 ai_mode = st.radio(
     "Choose Service:",
     [
-        "💬 AI Chat & File Analyzer",
-        "🎨 Image Generator (1 Credit)",
-        "🎥 Video Generator (5 Credits)",
+        "💬 AI Chat & Voice",
+        "🎨 Fal.ai Text-to-Image (1 Credit)",
+        "🎥 Fal.ai Text-to-Video (5 Credits)",
+        "🖼️ Fal.ai Image-to-Video (5 Credits)"
     ],
     horizontal=True,
 )
 
 st.markdown("---")
 
-# ==================== 1. AI CHAT & FILE ANALYZER ====================
-if ai_mode == "💬 AI Chat & File Analyzer":
-    st.title("🤖 AI Assistant")
+# ==================== 1. AI CHAT & VOICE ====================
+if ai_mode == "💬 AI Chat & Voice":
+    st.title("🤖 AI Assistant & Voice Chat")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
@@ -207,51 +200,30 @@ if ai_mode == "💬 AI Chat & File Analyzer":
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    with st.container():
-        col1, col2 = st.columns([2, 2])
-        with col1:
-            uploaded_file = st.file_uploader(
-                "Upload Image/File",
-                type=["png", "jpg", "jpeg", "pdf", "txt"],
-                label_visibility="collapsed",
-            )
-        with col2:
-            use_camera = st.toggle("📷 Use Camera", value=False)
-
-        camera_photo = None
-        if use_camera:
-            camera_photo = st.camera_input("Capture photo")
+    # Voice Input Feature using Streamlit Audio Input
+    st.markdown("### 🎙️ Voice Input")
+    audio_value = st.audio_input("Record your voice prompt:")
 
     prompt = st.chat_input("Ask AI anything...")
-    active_file = uploaded_file if uploaded_file else camera_photo
 
-    if prompt or active_file:
-        file_to_send = None
-        input_text = prompt if prompt else "Analyze this attachment."
+    # If audio is recorded, convert or process it (Gemini supports audio directly)
+    input_text = prompt
+    if audio_value is not None:
+        input_text = "Listen to this audio query and answer accordingly in Pure Malayalam script."
 
-        if active_file:
-            if isinstance(active_file, Image.Image):
-                file_to_send = active_file
-            else:
-                try:
-                    file_to_send = Image.open(active_file)
-                except Exception:
-                    file_to_send = active_file
-
-        st.session_state.messages.append({"role": "user", "content": input_text})
+    if input_text or audio_value:
+        st.session_state.messages.append({"role": "user", "content": prompt if prompt else "🎙️ [Voice Input]"})
         with st.chat_message("user"):
-            st.markdown(input_text)
-            if active_file:
-                try:
-                    st.image(active_file, width=200)
-                except Exception:
-                    st.write(f"📎 Attached File: {getattr(active_file, 'name', 'File')}")
+            if prompt:
+                st.markdown(prompt)
+            if audio_value:
+                st.audio(audio_value)
 
         with st.chat_message("assistant"):
             with st.spinner("⏳ AI is thinking..."):
                 try:
-                    if file_to_send:
-                        response = model.generate_content([file_to_send, input_text])
+                    if audio_value is not None:
+                        response = model.generate_content([audio_value, "Answer this voice note."])
                     else:
                         response = st.session_state.chat_session.send_message(input_text)
 
@@ -260,14 +232,16 @@ if ai_mode == "💬 AI Chat & File Analyzer":
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# ==================== 2. IMAGE GENERATOR ====================
-elif ai_mode == "🎨 Image Generator (1 Credit)":
-    st.title("🎨 AI Image Generator")
-    st.write("Generate stunning images using Replicate (Costs 1 Credit)")
+# ==================== 2. FAL.AI TEXT-TO-IMAGE ====================
+elif ai_mode == "🎨 Fal.ai Text-to-Image (1 Credit)":
+    st.title("🎨 Fal.ai Text-to-Image Generator")
+    st.write("Generate high-quality images using Fal.ai Flux")
 
-    img_prompt = st.text_input(
-        "Enter image prompt:",
-        placeholder="e.g., Futuristic cyberpunk city, 8k resolution",
+    img_prompt = st.text_input("Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city")
+
+    aspect_ratio = st.selectbox(
+        "Select Image Size / Aspect Ratio:",
+        ("Square (1:1)", "Landscape (16:9)", "Portrait (9:16)")
     )
 
     if st.button("Generate Image 🖼️"):
@@ -276,87 +250,99 @@ elif ai_mode == "🎨 Image Generator (1 Credit)":
         elif credits < 1:
             st.error("❌ Not enough credits!")
         else:
-            with st.spinner("⏳ Generating image (takes 10-20 seconds)..."):
+            with st.spinner("⏳ Generating image..."):
                 try:
-                    output = replicate.run(
-                        "stability-ai/sdxl:39ed52f2a78e934b3ba6e2a89f5b1c712de7dfea535525255b1aa35c5565e08b",
-                        input={"prompt": img_prompt.strip()},
-                    )
-                    img_bytes = get_image_bytes(output)
-                    st.image(img_bytes, caption="Generated Image")
+                    arguments = {"prompt": img_prompt.strip()}
+                    if "16:9" in aspect_ratio:
+                        arguments["image_size"] = "landscape_16_9"
+                    elif "9:16" in aspect_ratio:
+                        arguments["image_size"] = "portrait_16_9"
+                    else:
+                        arguments["image_size"] = "square_hd"
+
+                    handler = fal_client.submit("fal-ai/flux/schnell", arguments=arguments)
+                    result = handler.get()
+                    image_url = result["images"][0]["url"]
+
+                    st.image(image_url, caption="Generated Image")
                     deduct_credits(user_email, 1)
                     st.success("✅ Image generated & 1 credit deducted!")
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# ==================== 3. VIDEO GENERATOR (5 Credits) ====================
-elif ai_mode == "🎥 Video Generator (5 Credits)":
-    st.title("🎥 AI Video Generator")
-    st.write("Generate amazing videos using Text or Image (Costs 5 Credits)")
+# ==================== 3. FAL.AI TEXT-TO-VIDEO ====================
+elif ai_mode == "🎥 Fal.ai Text-to-Video (5 Credits)":
+    st.title("🎥 Fal.ai Text-to-Video Generator")
+    st.write("Generate cinematic videos from text using Fal.ai")
 
-    video_prompt = st.text_input(
-        "Enter video prompt (Optional if uploading image, but recommended):",
-        placeholder="e.g., Cinematic camera movement, high quality",
+    video_prompt = st.text_input("Enter video prompt:", placeholder="e.g., Drone shot over mountains, 4k")
+
+    v_resolution = st.selectbox(
+        "Select Video Resolution / Size:",
+        ("Landscape (1280x720)", "Portrait (720x1280)")
     )
-
-    uploaded_image = st.file_uploader(
-        "Upload an image (Leave empty if you only want Text-to-Video):", 
-        type=["jpg", "jpeg", "png"]
-    )
-
-    if uploaded_image is not None:
-        st.image(uploaded_image, caption="Uploaded Image for Video", width=300)
-        st.info("ℹ️ Image-to-Video mode activated!")
-    else:
-        st.info("ℹ️ Text-to-Video mode activated!")
-
-    size_option = st.selectbox(
-        "Select Video Aspect Ratio:",
-        (
-            "Landscape (1024 x 576) - Default",
-            "Portrait / Reels (576 x 1024)",
-            "Square (512 x 512)"
-        )
-    )
-
-    if "576 x 1024" in size_option:
-        width, height = 576, 1024
-    elif "512 x 512" in size_option:
-        width, height = 512, 512
-    else:
-        width, height = 1024, 576
 
     if st.button("Generate Video 🎬"):
-        if uploaded_image is None and not video_prompt.strip():
-            st.warning("Please enter a prompt or upload an image!")
+        if not video_prompt.strip():
+            st.warning("Please enter a prompt!")
         elif credits < 5:
-            st.error("❌ You need at least 5 credits to generate a video.")
+            st.error("❌ You need at least 5 credits!")
         else:
-            with st.spinner("⏳ Generating video... Please wait... (This may take a minute)"):
+            with st.spinner("⏳ Generating video (This may take a minute)..."):
                 try:
-                    input_data = {
-                        "prompt": video_prompt.strip() if video_prompt else "high quality, cinematic",
-                        "width": width,
-                        "height": height,
-                        "fps": 6,
-                        "motion_bucket_id": 127,
-                        "cond_aug": 0.02
-                    }
+                    # LTX-Video or Minimax via fal-ai can be used
+                    arguments = {"prompt": video_prompt.strip()}
+                    if "720x1280" in v_resolution:
+                        arguments["width"] = 720
+                        arguments["height"] = 1280
+                    else:
+                        arguments["width"] = 1280
+                        arguments["height"] = 720
 
-                    if uploaded_image is not None:
-                        input_data["input_image"] = uploaded_image
+                    handler = fal_client.submit("fal-ai/ltx-video", arguments=arguments)
+                    result = handler.get()
+                    video_url = result["video"]["url"]
 
-                    output = replicate.run(
-                        "stability-ai/stable-video-diffusion:3f0457e4619daac512030b4625b0cdd956494e45d1f87b8d7ef2b2d30801643a",
-                        input=input_data,
-                    )
-
-                    st.success("Video generated successfully! 🎉")
-                    st.video(output)
-
-                    # 5 ക്രെഡിറ്റുകൾ വിജയകരമായി കുറയ്ക്കുന്നു
+                    st.video(video_url)
                     deduct_credits(user_email, 5)
-                    st.success("✅ 5 credits deducted from your account!")
-
+                    st.success("✅ Video generated & 5 credits deducted!")
                 except Exception as e:
-                    st.error(f"An error occurred: {e}")
+                    st.error(f"Error: {e}")
+
+# ==================== 4. FAL.AI IMAGE-TO-VIDEO ====================
+elif ai_mode == "🖼️ Fal.ai Image-to-Video (5 Credits)":
+    st.title("🖼️ Fal.ai Image-to-Video Generator")
+    st.write("Animate your uploaded image using Fal.ai")
+
+    i2v_prompt = st.text_input("Enter animation prompt (Optional):", placeholder="e.g., Make water flow and wind blow")
+    uploaded_i2v = st.file_uploader("Upload Image to Animate:", type=["jpg", "jpeg", "png"])
+
+    if uploaded_i2v is not None:
+        st.image(uploaded_i2v, caption="Source Image", width=300)
+
+    if st.button("Animate Image 🚀"):
+        if uploaded_i2v is None:
+            st.warning("Please upload an image first!")
+        elif credits < 5:
+            st.error("❌ You need at least 5 credits!")
+        else:
+            with st.spinner("⏳ Animating image... Please wait..."):
+                try:
+                    # Upload image to fal storage first
+                    image_url = fal_client.upload(uploaded_i2v)
+
+                    handler = fal_client.submit(
+                        "fal-ai/stable-video-diffusion",
+                        arguments={
+                            "prompt": i2v_prompt.strip() if i2v_prompt else "high quality animation",
+                            "image_url": image_url
+                        }
+                    )
+                    result = handler.get()
+                    output_video_url = result["video"]["url"]
+
+                    st.video(output_video_url)
+                    deduct_credits(user_email, 5)
+                    st.success("✅ Video generated & 5 credits deducted!")
+                except Exception as e:
+                    st.error(f"Error: {e}")
