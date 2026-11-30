@@ -55,7 +55,7 @@ os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 
 # --- Supabase Configuration ---
 url: str = st.secrets["SUPABASE_URL"]
-key: str = st.secrets["SUPABASE_KEY"]  # നിങ്ങളുടെ secrets-ൽ ഉള്ള കീയുടെ പേര് ഇവിടെ നൽകുക
+key: str = st.secrets["SUPABASE_KEY"]  
 supabase: Client = create_client(url, key)
 
 # --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
@@ -293,13 +293,11 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
     st.title("🎥 AI Video Generator")
     st.write("Generate amazing videos using Text or Image (Costs 5 Credits)")
 
-    # 1. പ്രോംപ്റ്റ് ഇൻപുട്ട്
     video_prompt = st.text_input(
         "Enter video prompt (Optional if uploading image, but recommended):",
         placeholder="e.g., Cinematic camera movement, high quality",
     )
 
-    # 2. ഇമേജ് അപ്‌ലോഡ് ചെയ്യാനുള്ള ഓപ്ഷൻ (Image-to-Video-യ്ക്ക് വേണ്ടി)
     uploaded_image = st.file_uploader(
         "Upload an image (Leave empty if you only want Text-to-Video):", 
         type=["jpg", "jpeg", "png"]
@@ -311,7 +309,6 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
     else:
         st.info("ℹ️ Text-to-Video mode activated!")
 
-    # 3. സൈസ് സെലക്റ്റ് ചെയ്യാൻ
     size_option = st.selectbox(
         "Select Video Aspect Ratio:",
         (
@@ -336,7 +333,6 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
         else:
             with st.spinner("⏳ Generating video... Please wait... (This may take a minute)"):
                 try:
-                    # Stable Video Diffusion (SVD) മോഡലിലേക്കുള്ള ഇൻപുട്ട് ഡാറ്റ
                     input_data = {
                         "prompt": video_prompt.strip() if video_prompt else "high quality, cinematic",
                         "width": width,
@@ -346,11 +342,9 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                         "cond_aug": 0.02
                     }
 
-                    # ഉപയോക്താവ് ചിത്രം അപ്‌ലോഡ് ചെയ്തിട്ടുണ്ടെങ്കിൽ അത് input_data-യിലേക്ക് ചേർക്കുന്നു
                     if uploaded_image is not None:
                         input_data["input_image"] = uploaded_image
 
-                    # Replicate API കോൾ (Stable Video Diffusion മോഡൽ)
                     output = replicate.run(
                         "stability-ai/stable-video-diffusion:3f0457e4619daac512030b4625b0cdd956494e45d1f87b8d7ef2b2d30801643a",
                         input=input_data,
@@ -359,7 +353,9 @@ elif ai_mode == "🎥 Video Generator (5 Credits)":
                     st.success("Video generated successfully! 🎉")
                     st.video(output)
 
-                    # (ഇവിടെ നിങ്ങളുടെ ഡാറ്റാബേസിൽ നിന്ന് 5 ക്രെഡിറ്റ് കുറയ്ക്കുന്ന കോഡ് നൽകാം)
+                    # 5 ക്രെഡിറ്റുകൾ വിജയകരമായി കുറയ്ക്കുന്നു
+                    deduct_credits(user_email, 5)
+                    st.success("✅ 5 credits deducted from your account!")
 
                 except Exception as e:
                     st.error(f"An error occurred: {e}")
