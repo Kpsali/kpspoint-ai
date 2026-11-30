@@ -1,142 +1,10 @@
-import streamlit as st
-import replicate
-import io
-import os
-import google.generativeai as genai
-from PIL import Image
-import qrcode
-from supabase import Client, create_client
-
-# --- Page Configuration & Styling ---
-st.set_page_config(
-    page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
-)
-
-# Custom CSS for Mobile Responsive & Fixed Chat Input Style
-st.markdown(
-    """
-    <style>
-        .stApp {
-            background-color: #0e1117;
-            color: #ffffff;
-        }
-        header[data-testid="stHeader"] {
-            background: transparent !important;
-        }
-        .card {
-            background: #1e212b;
-            padding: 20px;
-            border-radius: 10px;
-            border: 1px solid #30363d;
-            margin-bottom: 20px;
-        }
-        @media screen and (max-width: 768px) {
-            .stChatInput {
-                position: fixed !important;
-                bottom: 10px !important;
-                left: 10px !important;
-                right: 120px !important;
-                padding: 0px !important;
-                background-color: #0e1117 !important;
-                z-index: 999999 !important;
-            }
-            .main .block-container {
-                padding-bottom: 110px;
-            }
-        }
-    </style>
-""",
-    unsafe_allow_html=True,
-)
-
-# --- API Configuration ---
-genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
-
-# --- Supabase Configuration ---
-url: str = st.secrets["SUPABASE_URL"]
-key: str = st.secrets["SUPABASE_KEY"]  # നിങ്ങളുടെ secrets-ൽ ഉള്ള കീയുടെ പേര് ഇവിടെ നൽകുക
-supabase: Client = create_client(url, key)
-
-# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
-SYSTEM_INSTRUCTION = """
-You are a highly intelligent, fast, and multi-lingual AI assistant for KPSPOINT AI Studio.
-CORE RULES:
-1. Detect the user's input language. If the user types or speaks in Manglish, Romanized script, or Malayalam, you MUST reply back in **PURE MALAYALAM SCRIPT (മലയാളം ലിപിയിൽ മാത്രം)**.
-2. If the user speaks in English, reply in English. Match their language context smoothly.
-3. Keep answers precise, fast, context-aware, and helpful. Maintain conversation memory.
-"""
-
-model = genai.GenerativeModel(
-    model_name="gemini-3.5-flash-lite",
-    system_instruction=SYSTEM_INSTRUCTION
-)
-
-# --- Helper Functions ---
-def generate_upi_qr():
-    upi_id = "shoukathali.kalathingalpalliyali@federal"
-    payee_name = "KPSPOINT"
-    amount = "100"
-    note = "10 Credits"
-    upi_link = f"upi://pay?pa={upi_id}&pn={payee_name}&am={amount}&cu=INR&tn={note}"
-    qr = qrcode.QRCode(version=1, box_size=10, border=2)
-    qr.add_data(upi_link)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    buffer = io.BytesIO()
-    img.save(buffer, format="PNG")
-    buffer.seek(0)
-    return buffer
-
-def get_user_credits(email):
-    try:
-        response = (
-            supabase.table("subscriptions")
-            .select("credits")
-            .eq("email", email)
-            .execute()
-        )
-        if response.data:
-            return response.data[0]["credits"]
-        else:
-            supabase.table("subscriptions").insert(
-                {"email": email, "credits": 10}
-            ).execute()
-            return 10
-    except Exception as e:
-        st.error(f"Database Error: {e}")
-        return 0
-
-def deduct_credits(email, amount):
-    current_credits = get_user_credits(email)
-    new_credits = current_credits - amount
-    supabase.table("subscriptions").update({"credits": new_credits}).eq(
-        "email", email
-    ).execute()
-    return new_credits
-
-def get_image_bytes(output):
-    item = (
-        output[0]
-        if isinstance(output, (list, tuple)) and len(output) > 0
-        else output
-    )
-    if hasattr(item, "read"):
-        return item.read()
-    return item
-
 # --- Sidebar UI ---
 with st.sidebar:
     st.image(
         "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
         width=200,
     )
-
-            "💬 AI Chat & File Analyzer",
-            "🎨 Image Generator (1 Credit)",
-            "🎥 Video Generator (5 Credits)"
-        ]
-    )
+    st.title("KPSPOINT AI")
     st.markdown("---")
 
     st.subheader("🔐 Login / Sign Up")
@@ -292,6 +160,7 @@ elif ai_mode == "🎨 Image Generator (1 Credit)":
                     st.success("✅ Image generated & 1 credit deducted!")
                 except Exception as e:
                     st.error(f"Error: {e}")
+
 
 # ==================== 3. VIDEO GENERATOR (5 Credits) ====================
 elif ai_mode == "🎥 Video Generator (5 Credits)":
