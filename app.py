@@ -1,3 +1,130 @@
+import streamlit as st
+import replicate
+import io
+import os
+import google.generativeai as genai
+from PIL import Image
+import qrcode
+from supabase import Client, create_client
+
+# --- Page Configuration & Styling ---
+st.set_page_config(
+    page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
+)
+
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style
+st.markdown(
+    """
+    <style>
+        .stApp {
+            background-color: #0e1117;
+            color: #ffffff;
+        }
+        header[data-testid="stHeader"] {
+            background: transparent !important;
+        }
+        .card {
+            background: #1e212b;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #30363d;
+            margin-bottom: 20px;
+        }
+        @media screen and (max-width: 768px) {
+            .stChatInput {
+                position: fixed !important;
+                bottom: 10px !important;
+                left: 10px !important;
+                right: 120px !important;
+                padding: 0px !important;
+                background-color: #0e1117 !important;
+                z-index: 999999 !important;
+            }
+            .main .block-container {
+                padding-bottom: 110px;
+            }
+        }
+    </style>
+""",
+    unsafe_allow_html=True,
+)
+
+# --- API Configuration ---
+genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
+
+# --- Supabase Configuration ---
+url: str = st.secrets["SUPABASE_URL"]
+key: str = st.secrets["SUPABASE_KEY"]  # നിങ്ങളുടെ secrets-ൽ ഉള്ള കീയുടെ പേര് ഇവിടെ നൽകുക
+supabase: Client = create_client(url, key)
+
+# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
+SYSTEM_INSTRUCTION = """
+You are a highly intelligent, fast, and multi-lingual AI assistant for KPSPOINT AI Studio.
+CORE RULES:
+1. Detect the user's input language. If the user types or speaks in Manglish, Romanized script, or Malayalam, you MUST reply back in **PURE MALAYALAM SCRIPT (മലയാളം ലിപിയിൽ മാത്രം)**.
+2. If the user speaks in English, reply in English. Match their language context smoothly.
+3. Keep answers precise, fast, context-aware, and helpful. Maintain conversation memory.
+"""
+
+model = genai.GenerativeModel(
+    model_name="gemini-3.5-flash-lite",
+    system_instruction=SYSTEM_INSTRUCTION
+)
+
+# --- Helper Functions ---
+def generate_upi_qr():
+    upi_id = "shoukathali.kalathingalpalliyali@federal"
+    payee_name = "KPSPOINT"
+    amount = "100"
+    note = "10 Credits"
+    upi_link = f"upi://pay?pa={upi_id}&pn={payee_name}&am={amount}&cu=INR&tn={note}"
+    qr = qrcode.QRCode(version=1, box_size=10, border=2)
+    qr.add_data(upi_link)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buffer = io.BytesIO()
+    img.save(buffer, format="PNG")
+    buffer.seek(0)
+    return buffer
+
+def get_user_credits(email):
+    try:
+        response = (
+            supabase.table("subscriptions")
+            .select("credits")
+            .eq("email", email)
+            .execute()
+        )
+        if response.data:
+            return response.data[0]["credits"]
+        else:
+            supabase.table("subscriptions").insert(
+                {"email": email, "credits": 10}
+            ).execute()
+            return 10
+    except Exception as e:
+        st.error(f"Database Error: {e}")
+        return 0
+
+def deduct_credits(email, amount):
+    current_credits = get_user_credits(email)
+    new_credits = current_credits - amount
+    supabase.table("subscriptions").update({"credits": new_credits}).eq(
+        "email", email
+    ).execute()
+    return new_credits
+
+def get_image_bytes(output):
+    item = (
+        output[0]
+        if isinstance(output, (list, tuple)) and len(output) > 0
+        else output
+    )
+    if hasattr(item, "read"):
+        return item.read()
+    return item
+
 # --- Sidebar UI ---
 with st.sidebar:
     st.image(
@@ -161,79 +288,38 @@ elif ai_mode == "🎨 Image Generator (1 Credit)":
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-
 # ==================== 3. VIDEO GENERATOR (5 Credits) ====================
 elif ai_mode == "🎥 Video Generator (5 Credits)":
     st.title("🎥 AI Video Generator")
-    st.write("Generate amazing videos using Text or Image (Costs 5 Credits)")
+    st.write("Generate cinematic high-definition video clips (Costs 5 Credits)")
 
-    # 1. പ്രോംപ്റ്റ് ഇൻപുട്ട്
     video_prompt = st.text_input(
-        "Enter video prompt (Optional if uploading image, but recommended):",
-        placeholder="e.g., Cinematic camera movement, high quality",
+        "Enter video prompt:",
+        placeholder="e.g., Cinematic drone shot flying through a neon-lit futuristic city",
     )
-
-    # 2. ഇമേജ് അപ്‌ലോഡ് ചെയ്യാനുള്ള ഓപ്ഷൻ (Image-to-Video-യ്ക്ക് വേണ്ടി)
-    uploaded_image = st.file_uploader(
-        "Upload an image (Leave empty if you only want Text-to-Video):", 
-        type=["jpg", "jpeg", "png"]
-    )
-
-    if uploaded_image is not None:
-        st.image(uploaded_image, caption="Uploaded Image for Video", width=300)
-        st.info("ℹ️ Image-to-Video mode activated!")
-    else:
-        st.info("ℹ️ Text-to-Video mode activated!")
-
-    # 3. സൈസ് സെലക്റ്റ് ചെയ്യാൻ
-    size_option = st.selectbox(
-        "Select Video Aspect Ratio:",
-        (
-            "Landscape (1024 x 576) - Default",
-            "Portrait / Reels (576 x 1024)",
-            "Square (512 x 512)"
-        )
-    )
-
-    if "576 x 1024" in size_option:
-        width, height = 576, 1024
-    elif "512 x 512" in size_option:
-        width, height = 512, 512
-    else:
-        width, height = 1024, 576
 
     if st.button("Generate Video 🎬"):
-        if uploaded_image is None and not video_prompt.strip():
-            st.warning("Please enter a prompt or upload an image!")
+        if not video_prompt.strip():
+            st.warning("Please enter a prompt!")
         elif credits < 5:
             st.error("❌ You need at least 5 credits to generate a video.")
         else:
-            with st.spinner("⏳ Generating video... Please wait... (This may take a minute)"):
+            with st.spinner("⏳ Generating video... Please wait..."):
                 try:
-                    # Stable Video Diffusion (SVD) മോഡലിലേക്കുള്ള ഇൻപുട്ട് ഡാറ്റ
-                    input_data = {
-                        "prompt": video_prompt.strip() if video_prompt else "high quality, cinematic",
-                        "width": width,
-                        "height": height,
-                        "fps": 6,
-                        "motion_bucket_id": 127,
-                        "cond_aug": 0.02
-                    }
-
-                    # ഉപയോക്താവ് ചിത്രം അപ്‌ലോഡ് ചെയ്തിട്ടുണ്ടെങ്കിൽ അത് input_data-യിലേക്ക് ചേർക്കുന്നു
-                    if uploaded_image is not None:
-                        input_data["input_image"] = uploaded_image
-
-                    # Replicate API കോൾ (Stable Video Diffusion മോഡൽ)
                     output = replicate.run(
-                        "stability-ai/stable-video-diffusion:3f0457e4619daac512030b4625b0cdd956494e45d1f87b8d7ef2b2d30801643a",
-                        input=input_data,
+                        "anotherjesse/zeroscope-v2-xl:9f747673945c62801b13b84701c783929c0ee784e4748ec062204894dda1a351",
+                        input={
+                            "prompt": video_prompt.strip(),
+                            "fps": 16,
+                            "num_frames": 16,
+                            "width": 576,
+                            "height": 320
+                        },
                     )
 
-                    st.success("Video generated successfully! 🎉")
-                    st.video(output)
-
-                    # (ഇവിടെ നിങ്ങളുടെ ഡാറ്റാബേസിൽ നിന്ന് 5 ക്രെഡിറ്റ് കുറയ്ക്കുന്ന കോഡ് നൽകാം)
-
+                    video_bytes = get_image_bytes(output)
+                    st.success("✅ Video generated successfully!")
+                    st.video(video_bytes)
+                    deduct_credits(user_email, 5)
                 except Exception as e:
-                    st.error(f"An error occurred: {e}")
+                    st.error(f"Error: {e}")
