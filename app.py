@@ -1,10 +1,10 @@
+import streamlit as st
+import replicate
 import io
 import os
 import google.generativeai as genai
 from PIL import Image
 import qrcode
-import replicate
-import streamlit as st
 from supabase import Client, create_client
 
 # --- Page Configuration & Styling ---
@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio | Premium", page_icon="💎", layout="centered"
 )
 
-# Custom CSS for Dark Premium UI & Mobile Responsiveness
+# Custom CSS for Dark Premium UI & Mobile Responsiveness (No Floating Buttons)
 st.markdown(
     """
     <style>
@@ -84,7 +84,8 @@ Rules:
 """
 
 model = genai.GenerativeModel(
-    model_name="gemini-3.5-flash-lite", system_instruction=SYSTEM_INSTRUCTION
+    model_name="gemini-3.5-flash-lite",
+    system_instruction=SYSTEM_INSTRUCTION,
 )
 
 # --- Helper Functions ---
@@ -186,7 +187,7 @@ ai_mode = st.radio(
     [
         "💬 Gemini AI Chat & Voice",
         "🎨 Pro Image Studio (Flux & Ideogram)",
-        "🎥 Cinematic Video Studio (Wan / V2V)",
+        "🎥 Cinematic Video Studio (Wan 2.1)",
     ],
     horizontal=True,
 )
@@ -317,139 +318,50 @@ elif ai_mode == "🎨 Pro Image Studio (Flux & Ideogram)":
                     st.error(f"Error: {e}")
 
 # ==================== 3. CINEMATIC VIDEO STUDIO ====================
-elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
+elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
     if credits <= 0:
         st.error("❌ 0 Credits left! Please recharge from the sidebar.")
         st.stop()
 
     st.markdown("### 🎥 Cinematic Video Generation Studio")
-    st.write("Generate high-quality AI videos (Text-to-Video, Image-to-Video, and Video-to-Video).")
+    st.write("Turn your text prompts into cinematic, high-definition AI videos using Wan 2.1.")
 
-    video_tier = st.selectbox(
-        "Select Video Model & Resolution:",
-        (
-            "⚡ Draft 720p (t2v_i2v_draft) - ₹13 / sec",
-            "🎬 Standard 720p (t2v_i2v) - ₹21 / sec",
-            "🔥 Cinematic 1080p (t2v_i2v) - ₹34 / sec",
-            "🌀 Video-to-Video Draft 720p (v2v_draft) - ₹15 / sec",
-            "🚀 Video-to-Video 720p (v2v) - ₹47 / sec",
-            "💎 Video-to-Video 1080p (v2v) - ₹62 / sec",
-        ),
+    quality_choice = st.selectbox(
+        "Select Resolution & Tier:",
+        ("⚡ Standard - 480p (2 Credits/sec)", "🎬 Cinematic HD - 720p (4 Credits/sec)")
     )
 
-    # Duration input
-    video_duration = st.slider("Select Output Video Duration (Seconds):", min_value=2, max_value=15, value=5)
+    video_duration = st.slider("Select Duration (Seconds):", min_value=3, max_value=30, value=5)
 
-    # Extract pricing details accurately based on selection
-    if "Draft 720p" in video_tier and "Video-to-Video" not in video_tier:
-        model_variant = "t2v_i2v_draft"
-        resolution = "720p"
-        price_per_sec = 13
-        replicate_model = "wavespeedai/wan-2.1-i2v-720p"
-    elif "Standard 720p" in video_tier:
-        model_variant = "t2v_i2v"
-        resolution = "720p"
-        price_per_sec = 21
-        replicate_model = "wavespeedai/wan-2.1-i2v-720p"
-    elif "Cinematic 1080p" in video_tier:
-        model_variant = "t2v_i2v"
-        resolution = "1080p"
-        price_per_sec = 34
-        replicate_model = "wavespeedai/wan-2.1-i2v-1080p"
-    elif "Video-to-Video Draft 720p" in video_tier:
-        model_variant = "v2v_draft"
-        resolution = "720p"
-        price_per_sec = 15
-        replicate_model = "wavespeedai/wan-2.1-v2v-720p"
-    elif "Video-to-Video 720p" in video_tier:
-        model_variant = "v2v"
-        resolution = "720p"
-        price_per_sec = 47
-        replicate_model = "wavespeedai/wan-2.1-v2v-720p"
+    if "480p" in quality_choice:
+        video_model_id = "wavespeedai/wan-2.1-i2v-480p"
+        required_credits = video_duration * 2
     else:
-        model_variant = "v2v"
-        resolution = "1080p"
-        price_per_sec = 62
-        replicate_model = "wavespeedai/wan-2.1-v2v-1080p"
+        video_model_id = "wavespeedai/wan-2.1-i2v-720p"
+        required_credits = video_duration * 4
 
-    # Calculate total cost in INR and Credits (1 Credit = ₹10)
-    total_inr = price_per_sec * video_duration
-    required_credits = round(total_inr / 10, 1)
+    st.markdown(f"💎 **Total Cost:** `{required_credits} Credits` (₹{required_credits * 10})")
 
-    st.markdown(f"""
-        <div class='premium-card' style='padding: 15px;'>
-            <h4>📊 Cost Breakdown:</h4>
-            <p><b>Model Variant:</b> <code>{model_variant}</code></p>
-            <p><b>Target Resolution:</b> <code>{resolution}</code></p>
-            <p><b>Price per Second:</b> ₹{price_per_sec}</p>
-            <p><b>Total Cost for {video_duration}s:</b> <b>₹{total_inr}</b> (~{required_credits} Credits)</p>
-        </div>
-    """, unsafe_allow_html=True)
-
-    uploaded_file = None
-    input_video = None
-
-    if "v2v" in model_variant:
-        input_video = st.file_uploader("Upload Source Video for Continuation (V2V):", type=["mp4", "mov", "avi"])
-        if input_video is not None:
-            st.video(input_video)
-    else:
-        uploaded_file = st.file_uploader("🖼️ Upload Source Image (Optional for Image-to-Video / Animate Photo):", type=["jpg", "jpeg", "png"])
-        if uploaded_file is not None:
-            st.image(uploaded_file, caption="Uploaded Source Image", width=300)
-
-            if st.button("✨ Generate Prompt from Image (Gemini AI)"):
-                with st.spinner("Analyzing image and creating cinematic prompt..."):
-                    try:
-                        pil_img = Image.open(uploaded_file)
-                        gemini_vision_model = genai.GenerativeModel("gemini-3.5-flash-lite")
-                        prompt_response = gemini_vision_model.generate_content([
-                            pil_img, 
-                            "Analyze this image and write a highly detailed, cinematic video generation prompt describing movement, lighting, and atmosphere in English."
-                        ])
-                        st.session_state["generated_video_prompt"] = prompt_response.text
-                        st.success("✅ Prompt successfully generated from image!")
-                    except Exception as e:
-                        st.error(f"Error generating prompt: {e}")
-
-    default_prompt = st.session_state.get("generated_video_prompt", "")
     video_prompt = st.text_input(
-        "Enter or Generate Video Prompt / Instructions:",
-        value=default_prompt,
-        placeholder="e.g., Cinematic camera movement, dramatic lighting, 4k..."
+        "Enter cinematic prompt:", placeholder="e.g., Drone shot flying through snowy mountain peaks at sunset, photorealistic..."
     )
 
-    if st.button("🎬 Render AI Video", key="btn_video_render"):
+    if st.button("🎬 Render AI Video", key="btn_t2v"):
         if not video_prompt.strip():
-            st.warning("Please enter a video prompt!")
-        elif "v2v" in model_variant and input_video is None:
-            st.warning("Please upload a source video for Video-to-Video!")
+            st.warning("Please enter a prompt first!")
         elif credits < required_credits:
-            st.error(f"❌ Insufficient credits! You need {required_credits} credits (₹{total_inr}).")
+            st.error(f"❌ You need at least {required_credits} credits!")
         else:
-            with st.spinner("💎 Rendering video via AI... This may take a few moments..."):
+            with st.spinner("💎 Rendering cinematic video... This may take up to a minute..."):
                 try:
-                    inputs = {
-                        "prompt": video_prompt.strip(),
-                        "duration": video_duration
-                    }
-
-                    # Fix: Pass file as a file object (binary stream) so Replicate can handle it correctly
-                    if uploaded_file is not None:
-                        inputs["image"] = uploaded_file
-
-                    if input_video is not None:
-                        inputs["video"] = input_video
-
-                    # Run Replicate model
                     output = replicate.run(
-                        replicate_model,
-                        input=inputs
+                        video_model_id,
+                        input={"prompt": video_prompt.strip()}
                     )
-                    result_video_url = output[0] if isinstance(output, list) else output
+                    video_url = output
 
-                    st.video(result_video_url)
+                    st.video(video_url)
                     deduct_credits(user_email, required_credits)
-                    st.success(f"✅ Video successfully generated! {required_credits} credits deducted.")
+                    st.success(f"✅ Video rendered & {required_credits} credits deducted!")
                 except Exception as e:
-                    st.error(f"Error during video generation: {e}. Please check model IDs or API limits.")
+                    st.error(f"Error: {e}")
