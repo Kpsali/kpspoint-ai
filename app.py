@@ -58,13 +58,13 @@ url: str = st.secrets["SUPABASE_URL"]
 key: str = st.secrets["SUPABASE_KEY"]
 supabase: Client = create_client(url, key)
 
-# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
+# --- FIXED SYSTEM INSTRUCTION ---
 SYSTEM_INSTRUCTION = """
-You are a highly intelligent, fast, and multi-lingual AI assistant for KPSPOINT AI Studio.
-CORE RULES:
-1. Detect the user's input language. If the user types or speaks in Manglish, Romanized script, or Malayalam, you MUST reply back in **PURE MALAYALAM SCRIPT (മലയാളം ലിപിയിൽ മാത്രം)**.
-2. If the user speaks in English, reply in English. Match their language context smoothly.
-3. Keep answers precise, fast, context-aware, and helpful. Maintain conversation memory.
+You are the AI assistant for KPSPOINT AI Studio. 
+Rules:
+1. Always reply in Pure Malayalam script (മലയാളം ലിപിയിൽ മാത്രം) if the user asks in Malayalam or Manglish.
+2. If asked in English, reply in English.
+3. Be helpful, precise, and polite.
 """
 
 model = genai.GenerativeModel(
