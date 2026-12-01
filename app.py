@@ -175,7 +175,7 @@ ai_mode = st.radio(
     [
         "💬 AI Chat & Voice",
         "🎨 Replicate Text-to-Image",
-        "🎥 Replicate Text-to-Video",
+        "🎥 Replicate Image-to-Video",
     ],
     horizontal=True,
 )
@@ -297,10 +297,10 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# ==================== 3. REPLICATE TEXT-TO-VIDEO ====================
-elif ai_mode == "🎥 Replicate Text-to-Video":
-    st.title("🎥 Replicate Text-to-Video Generator")
-    st.write("Generate cinematic videos using Wan 2.1")
+# ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
+elif ai_mode == "🎥 Replicate Image-to-Video":
+    st.title("🎥 Replicate Image-to-Video Generator")
+    st.write("Generate cinematic videos using Wan 2.1 (Image required)")
 
     quality_choice = st.selectbox(
         "Select Video Quality:",
@@ -318,23 +318,36 @@ elif ai_mode == "🎥 Replicate Text-to-Video":
 
     st.write(f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})")
 
+    # Image Uploader Added Here
+    uploaded_image = st.file_uploader("Upload Source Image:", type=["jpg", "jpeg", "png"])
+    if uploaded_image is not None:
+        st.image(uploaded_image, caption="Uploaded Image", width=300)
+
     video_prompt = st.text_input(
-        "Enter video prompt:", placeholder="e.g., Drone shot over mountains, 4k"
+        "Enter video prompt/instructions:", placeholder="e.g., Camera zooming in slowly, 4k"
     )
 
-    if st.button("Generate Video 🎬", key="btn_t2v"):
-        if not video_prompt.strip():
+    if st.button("Generate Video 🎬", key="btn_i2v"):
+        if uploaded_image is None:
+            st.warning("Please upload an image first!")
+        elif not video_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < required_credits:
             st.error(f"❌ You need at least {required_credits} credits!")
         else:
             with st.spinner("⏳ Generating video (This may take a minute)..."):
                 try:
+                    inputs = {
+                        "prompt": video_prompt.strip(),
+                        "image": uploaded_image,
+                        "duration": video_duration
+                    }
+
                     output = replicate.run(
                         video_model_id,
-                        input={"prompt": video_prompt.strip()}
+                        input=inputs
                     )
-                    video_url = output
+                    video_url = output[0] if isinstance(output, list) else output
 
                     st.video(video_url)
                     deduct_credits(user_email, required_credits)
