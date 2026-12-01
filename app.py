@@ -221,7 +221,11 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
                             "Listen to this audio query and answer accordingly in Pure Malayalam script.",
                         ])
                         ai_reply = response.text
-                        st.markdown(ai_reply)
+
+                        # Show Assistant Response
+                        with st.chat_message("assistant"):
+                            st.markdown(ai_reply)
+
                         st.session_state.messages.append(
                             {"role": "assistant", "content": ai_reply, "is_audio": False}
                         )
@@ -243,7 +247,10 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
                 try:
                     response = st.session_state.chat_session.send_message(prompt)
                     ai_reply = response.text
-                    st.markdown(ai_reply)
+
+                    with st.chat_message("assistant"):
+                        st.markdown(ai_reply)
+
                     st.session_state.messages.append(
                         {"role": "assistant", "content": ai_reply, "is_audio": False}
                     )
@@ -336,11 +343,11 @@ elif ai_mode == "🎥 Replicate Text-to-Video":
         elif credits < required_credits:
             st.error(f"❌ You need at least {required_credits} credits!")
         else:
-            with st.spinner("⏳ Generating video (This may take a minute)..."):
+            with st.spinner("⏳ Generating video (This may take a minute)...") :
                 try:
                     output = replicate.run(
                         video_model_id,
-                        input={"prompt": video_prompt.script if 'script' in locals() else video_prompt.strip()}
+                        input={"prompt": video_prompt.strip()}
                     )
                     video_url = output
 
