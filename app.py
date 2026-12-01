@@ -331,7 +331,7 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
         ("⚡ Standard - 480p (2 Credits/sec)", "🎬 Cinematic HD - 720p (4 Credits/sec)")
     )
 
-    video_duration = st.slider("Select Duration (Seconds):", min_value=3, max_value=10, value=5)
+    video_duration = st.slider("Select Duration (Seconds):", min_value=3, max_value=30, value=5)
 
     if "480p" in quality_choice:
         video_model_id = "wavespeedai/wan-2.1-i2v-480p"
