@@ -283,7 +283,7 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
      elif credits < image_cost:
             st.error(f"❌ You need at least {image_cost} credit(s)!")
      else:
-     with st.spinner("⏳ Generating image..."):
+ with st.spinner("⏳ Generating image..."):
                 try:
                     output = replicate.run(
                         model_id,
