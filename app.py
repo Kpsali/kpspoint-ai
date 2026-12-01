@@ -84,7 +84,7 @@ Rules:
 """
 
 model = genai.GenerativeModel(
-    model_name="gemini-3.1-flash-image", system_instruction=SYSTEM_INSTRUCTION
+    model_name="gemini-3.5-flash-lite", system_instruction=SYSTEM_INSTRUCTION
 )
 
 # --- Helper Functions ---
@@ -406,7 +406,7 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
                 with st.spinner("Analyzing image and creating cinematic prompt..."):
                     try:
                         pil_img = Image.open(uploaded_file)
-                        gemini_vision_model = genai.GenerativeModel("gemini-2.5-flash")
+                        gemini_vision_model = genai.GenerativeModel("gemini-3.5-flash-lite")
                         prompt_response = gemini_vision_model.generate_content([
                             pil_img, 
                             "Analyze this image and write a highly detailed, cinematic video generation prompt describing movement, lighting, and atmosphere in English."
