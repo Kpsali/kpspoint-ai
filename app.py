@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio | Premium", page_icon="💎", layout="centered"
 )
 
-# Custom CSS for Dark Premium UI & Mobile Responsiveness (No Floating Buttons)
+# Custom CSS for Dark Premium UI & Mobile Responsiveness
 st.markdown(
     """
     <style>
@@ -324,7 +324,14 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
         st.stop()
 
     st.markdown("### 🎥 Cinematic Video Generation Studio")
-    st.write("Turn your text prompts into cinematic, high-definition AI videos using Wan 2.1.")
+    st.write("Generate cinematic AI videos using Wan 2.1 (Text-to-Video or Image-to-Video).")
+
+    # Choose Generation Type
+    video_type = ai_mode_video = st.radio(
+        "Choose Video Generation Type:",
+        ["🎬 Text-to-Video", "🖼️ Image-to-Video (Animate Photo)"],
+        horizontal=True
+    )
 
     quality_choice = st.selectbox(
         "Select Resolution & Tier:",
@@ -334,29 +341,46 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
     video_duration = st.slider("Select Duration (Seconds):", min_value=3, max_value=30, value=5)
 
     if "480p" in quality_choice:
-        video_model_id = "wavespeedai/wan-2.1-i2v-480p"
         required_credits = video_duration * 2
     else:
-        video_model_id = "wavespeedai/wan-2.1-i2v-720p"
         required_credits = video_duration * 4
 
     st.markdown(f"💎 **Total Cost:** `{required_credits} Credits` (₹{required_credits * 10})")
 
+    uploaded_image = None
+    if "Image-to-Video" in video_type:
+        uploaded_image = st.file_uploader("Upload Source Image to Animate:", type=["jpg", "jpeg", "png"])
+        if uploaded_image is not None:
+            st.image(uploaded_image, caption="Uploaded Source Image", width=300)
+
     video_prompt = st.text_input(
-        "Enter cinematic prompt:", placeholder="e.g., Drone shot flying through snowy mountain peaks at sunset, photorealistic..."
+        "Enter animation/video prompt:", placeholder="e.g., Make water flow, cinematic lighting, 4k..."
     )
 
     if st.button("🎬 Render AI Video", key="btn_t2v"):
         if not video_prompt.strip():
             st.warning("Please enter a prompt first!")
+        elif "Image-to-Video" in video_type and uploaded_image is None:
+            st.warning("Please upload an image to animate!")
         elif credits < required_credits:
             st.error(f"❌ You need at least {required_credits} credits!")
         else:
             with st.spinner("💎 Rendering cinematic video... This may take up to a minute..."):
                 try:
+                    # Input arguments setup
+                    inputs = {"prompt": video_prompt.strip()}
+
+                    if "Image-to-Video" in video_type and uploaded_image is not None:
+                        # Upload image to replicate temporary storage
+                        image_url = replicate.upload(uploaded_image)
+                        inputs["image"] = image_url
+                        video_model_id = "wavespeedai/wan-2.1-i2v-720p" if "720p" in quality_choice else "wavespeedai/wan-2.1-i2v-480p"
+                    else:
+                        video_model_id = "wavespeedai/wan-2.1-i2v-720p" if "720p" in quality_choice else "wavespeedai/wan-2.1-i2v-480p"
+
                     output = replicate.run(
                         video_model_id,
-                        input={"prompt": video_prompt.strip()}
+                        input=inputs
                     )
                     video_url = output
 
