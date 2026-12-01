@@ -84,7 +84,7 @@ Rules:
 """
 
 model = genai.GenerativeModel(
-    model_name="gemini-2.5-flash", system_instruction=SYSTEM_INSTRUCTION
+    model_name="gemini-3.5-flash-lite", system_instruction=SYSTEM_INSTRUCTION
 )
 
 # --- Helper Functions ---
