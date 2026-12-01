@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio | Premium", page_icon="💎", layout="centered"
 )
 
-# Custom CSS for Dark Premium UI, Mobile Responsiveness & Scroll Buttons
+# Custom CSS for Dark Premium UI, Mobile Responsiveness & Top Scroll Button
 st.markdown(
     """
     <style>
@@ -50,10 +50,10 @@ st.markdown(
             transform: translateY(-2px);
             box-shadow: 0 6px 16px rgba(59, 130, 246, 0.6);
         }
-        /* Floating Buttons */
+        /* Floating Top Button Only */
         .top-btn {
             position: fixed;
-            bottom: 50px;
+            bottom: 30px;
             right: 30px;
             background: #3b82f6;
             color: white;
@@ -69,43 +69,22 @@ st.markdown(
             background: #1d4ed8;
             color: white;
         }
-        .bottom-btn {
-            position: fixed;
-            top: 35px;
-            right: 20px;
-            background: rgba(59, 130, 246, 0.2);
-            border: 1px solid #3b82f6;
-            color: #60a5fa;
-            padding: 6px 12px;
-            border-radius: 20px;
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 0.85rem;
-            z-index: 99999;
-            backdrop-filter: blur(5px);
-        }
-        .bottom-btn:hover {
-            background: #3b82f6;
-            color: white;
-        }
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
                 bottom: 10px !important;
                 left: 10px !important;
-                right: 120px !important;
+                right: 10px !important;
                 background-color: #0f172a !important;
                 z-index: 999999 !important;
             }
         }
     </style>
 
-    <!-- Anchors for Scrolling -->
+    <!-- Anchor for Top Scrolling -->
     <div id="top-anchor"></div>
-    <div id="bottom-anchor"></div>
 
-    <!-- Floating Scroll Buttons -->
-    <a href="#bottom-anchor" class="bottom-btn">👇 Go to Bottom</a>
+    <!-- Floating Top Button -->
     <a href="#top-anchor" class="top-btn">⬆️ Top</a>
 """,
     unsafe_allow_html=True,
@@ -411,6 +390,3 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
                     st.success(f"✅ Video rendered & {required_credits} credits deducted!")
                 except Exception as e:
                     st.error(f"Error: {e}")
-
-    # --- Bottom Anchor for Scroll ---
-    st.markdown("<div id='bottom-anchor'></div>", unsafe_allow_html=True)
