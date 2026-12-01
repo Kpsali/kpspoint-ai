@@ -395,12 +395,13 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
         input_video = st.file_uploader("Upload Source Video for Continuation (V2V):", type=["mp4", "mov", "avi"])
         if input_video is not None:
             st.video(input_video)
-    elif "i2v" in model_variant or "draft" in model_variant:
-        uploaded_file = st.file_uploader("Upload Source Image (For Image-to-Video):", type=["jpg", "jpeg", "png"])
+    else:
+        # Image upload for both t2v_i2v and t2v_i2v_draft models
+        uploaded_file = st.file_uploader("🖼️ Upload Source Image (Optional for Image-to-Video / Animate Photo):", type=["jpg", "jpeg", "png"])
         if uploaded_file is not None:
-            st.image(uploaded_file, caption="Source Image", width=300)
+            st.image(uploaded_file, caption="Uploaded Source Image", width=300)
 
-            # --- AI Prompt Generator from Image ---
+            # --- AI Prompt Generator from Image using Gemini ---
             if st.button("✨ Generate Prompt from Image (Gemini AI)"):
                 with st.spinner("Analyzing image and creating cinematic prompt..."):
                     try:
