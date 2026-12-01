@@ -412,5 +412,5 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# --- Bottom Anchor for Scroll ---
-st.markdown("<div id='bottom-anchor'></div>", unsafe_allow_html=True)s
+    # --- Bottom Anchor for Scroll ---
+    st.markdown("<div id='bottom-anchor'></div>", unsafe_allow_html=True)s
