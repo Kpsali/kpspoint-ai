@@ -68,7 +68,7 @@ CORE RULES:
 """
 
 model = genai.GenerativeModel(
-    model_name="gemini-3.5-flash-lite",
+    model_name="gemini-1.5-flash",
     system_instruction=SYSTEM_INSTRUCTION,
 )
 
@@ -192,9 +192,6 @@ if ai_mode == "💬 AI Chat & Voice":
     if "chat_session" not in st.session_state:
         st.session_state.chat_session = model.start_chat(history=[])
 
-    if "last_audio_id" not in st.session_state:
-        st.session_state.last_audio_id = None
-
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
@@ -204,35 +201,27 @@ if ai_mode == "💬 AI Chat & Voice":
     audio_value = st.audio_input("Record your voice prompt:")
     prompt = st.chat_input("Ask AI anything...")
 
-    new_audio = False
     if audio_value is not None:
-        current_audio_id = getattr(audio_value, "file_id", None) or len(
-            audio_value.getvalue()
-        )
-        if current_audio_id != st.session_state.last_audio_id:
-            st.session_state.last_audio_id = current_audio_id
-            new_audio = True
-
-    if new_audio:
-        st.session_state.messages.append({"role": "user", "content": "🎙️ [Voice Input]"})
         with st.chat_message("user"):
             st.audio(audio_value)
 
         with st.chat_message("assistant"):
-            with st.spinner("⏳ AI is thinking..."):
+            with st.spinner("⏳ AI is listening and thinking..."):
                 try:
                     audio_bytes = audio_value.getvalue()
-                    mime_type = getattr(audio_value, "type", None) or "audio/wav"
                     response = model.generate_content([
-                        {"mime_type": mime_type, "data": audio_bytes},
+                        {"mime_type": "audio/wav", "data": audio_bytes},
                         "Listen to this audio query and answer accordingly in Pure Malayalam script.",
                     ])
                     st.markdown(response.text)
                     st.session_state.messages.append(
+                        {"role": "user", "content": "🎙️ [Voice Input]"}
+                    )
+                    st.session_state.messages.append(
                         {"role": "assistant", "content": response.text}
                     )
                 except Exception as e:
-                    st.error(f"Error: {e}")
+                    st.error(f"Error processing audio: {e}")
 
     elif prompt:
         st.session_state.messages.append({"role": "user", "content": prompt})
@@ -296,7 +285,8 @@ elif ai_mode == "🎥 Replicate Text-to-Video (5 Credits)":
         else:
             with st.spinner("⏳ Generating video (This may take a minute)..."):
                 try:
-                    output = replicate.run(stable-video-diffusion,
+                    output = replicate.run(
+                        "stability-ai/stable-video-diffusion",
                         input={"prompt": video_prompt.strip()}
                     )
                     video_url = output
