@@ -326,10 +326,13 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
         else:
             with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
                 try:
-                    # ഫയൽ ഒബ്‌ജക്റ്റ് നേരിട്ട് നൽകുന്നു
+                    # ഫയലിനെ BytesIO ഒബ്‌ജക്റ്റാക്കി മാറ്റുന്നു (Invalid data type എറർ ഒഴിവാക്കാൻ)
+                    image_bytes = io.BytesIO(uploaded_image.read())
+                    image_bytes.name = uploaded_image.name
+
                     inputs = {
                         "prompt": video_prompt.strip(),
-                        "first_frame_image": uploaded_image,
+                        "first_frame_image": image_bytes,
                         "prompt_optimizer": True
                     }
 
