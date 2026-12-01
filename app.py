@@ -227,7 +227,6 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
                             )
                             deduct_credits(user_email, 0.1)
                             st.success("✅ 0.1 Credit deducted.")
-                            st.rerun()
                         except Exception as e:
                             st.error(f"Error processing audio: {e}")
 
@@ -249,7 +248,6 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
                             {"role": "assistant", "content": response.text, "is_audio": False}
                         )
                         deduct_credits(user_email, 0.1)
-                        st.rerun()
                     except Exception as e:
                         st.error(f"Error: {e}")
 
@@ -333,7 +331,7 @@ elif ai_mode == "🎥 Replicate Text-to-Video":
     )
 
     if st.button("Generate Video 🎬", key="btn_t2v"):
-        if not video_prompt.script if 'script' in locals() else not video_prompt.strip():
+        if not video_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < required_credits:
             st.error(f"❌ You need at least {required_credits} credits!")
