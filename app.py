@@ -318,7 +318,7 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
 
     st.write(f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})")
 
-    # Image Uploader Added Here
+    # Image Uploader
     uploaded_image = st.file_uploader("Upload Source Image:", type=["jpg", "jpeg", "png"])
     if uploaded_image is not None:
         st.image(uploaded_image, caption="Uploaded Image", width=300)
@@ -337,9 +337,13 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
         else:
             with st.spinner("⏳ Generating video (This may take a minute)..."):
                 try:
+                    # ഫയലിനെ ബൈനറി ഫോർമാറ്റിലേക്ക് മാറ്റുന്നു (E002 എറർ ഒഴിവാക്കാൻ)
+                    image_bytes = io.BytesIO(uploaded_image.getvalue())
+                    image_bytes.name = uploaded_image.name
+
                     inputs = {
                         "prompt": video_prompt.strip(),
-                        "image": uploaded_image,
+                        "image": image_bytes,
                         "duration": video_duration
                     }
 
