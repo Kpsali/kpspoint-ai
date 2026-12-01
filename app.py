@@ -316,7 +316,7 @@ elif ai_mode == "🎨 Pro Image Studio (Flux & Ideogram)":
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# ==================== 3. CINEMATIC VIDEO STUDIO (WITH PROFIT & IMAGE-TO-PROMPT) ====================
+# ==================== 3. CINEMATIC VIDEO STUDIO ====================
 elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
     if credits <= 0:
         st.error("❌ 0 Credits left! Please recharge from the sidebar.")
@@ -324,6 +324,18 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
 
     st.markdown("### 🎥 Cinematic Video Generation Studio")
     st.write("Generate high-quality AI videos (Text-to-Video, Image-to-Video, and Video-to-Video).")
+
+    video_tier = st.selectbox(
+        "Select Video Model & Resolution:",
+        (
+            "⚡ Draft 720p (t2v_i2v_draft) - ₹13 / sec",
+            "🎬 Standard 720p (t2v_i2v) - ₹21 / sec",
+            "🔥 Cinematic 1080p (t2v_i2v) - ₹34 / sec",
+            "🌀 Video-to-Video Draft 720p (v2v_draft) - ₹15 / sec",
+            "🚀 Video-to-Video 720p (v2v) - ₹47 / sec",
+            "💎 Video-to-Video 1080p (v2v) - ₹62 / sec",
+        ),
+    )
 
     # Duration input
     video_duration = st.slider("Select Output Video Duration (Seconds):", min_value=2, max_value=15, value=5)
@@ -374,7 +386,6 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
         </div>
     """, unsafe_allow_html=True)
 
-    # Inputs based on model variant
     uploaded_file = None
     input_video = None
 
@@ -383,12 +394,10 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
         if input_video is not None:
             st.video(input_video)
     else:
-        # Image upload for both t2v_i2v and t2v_i2v_draft models
         uploaded_file = st.file_uploader("🖼️ Upload Source Image (Optional for Image-to-Video / Animate Photo):", type=["jpg", "jpeg", "png"])
         if uploaded_file is not None:
             st.image(uploaded_file, caption="Uploaded Source Image", width=300)
 
-            # --- AI Prompt Generator from Image using Gemini ---
             if st.button("✨ Generate Prompt from Image (Gemini AI)"):
                 with st.spinner("Analyzing image and creating cinematic prompt..."):
                     try:
@@ -403,7 +412,6 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
                     except Exception as e:
                         st.error(f"Error generating prompt: {e}")
 
-    # Prompt Input Box (Pre-filled if generated from image)
     default_prompt = st.session_state.get("generated_video_prompt", "")
     video_prompt = st.text_input(
         "Enter or Generate Video Prompt / Instructions:",
@@ -427,12 +435,10 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
                     }
 
                     if uploaded_file is not None:
-                        image_url = replicate.upload(uploaded_file)
-                        inputs["image"] = image_url
+                        inputs["image"] = uploaded_file
 
                     if input_video is not None:
-                        video_url_upload = replicate.upload(input_video)
-                        inputs["video"] = video_url_upload
+                        inputs["video"] = input_video
 
                     # Run Replicate model
                     output = replicate.run(
