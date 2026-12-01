@@ -67,7 +67,6 @@ Rules:
 3. Be helpful, precise, and polite.
 """
 
-# Updated to gemini-3.5-flash-lite as discussed
 model = genai.GenerativeModel(
     model_name="gemini-3.5-flash-lite",
     system_instruction=SYSTEM_INSTRUCTION,
@@ -175,8 +174,8 @@ ai_mode = st.radio(
     "Choose Service:",
     [
         "💬 AI Chat & Voice",
-        "🎨 Replicate Text-to-Image (1 Credit)",
-        "🎥 Replicate Text-to-Video (5 Credits)",
+        "🎨 Replicate Text-to-Image",
+        "🎥 Replicate Text-to-Video",
     ],
     horizontal=True,
 )
@@ -244,38 +243,71 @@ if ai_mode == "💬 AI Chat & Voice":
                     st.error(f"Error: {e}")
 
 # ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
-elif ai_mode == "🎨 Replicate Text-to-Image (1 Credit)":
+elif ai_mode == "🎨 Replicate Text-to-Image":
     st.title("🎨 Replicate Text-to-Image Generator")
-    st.write("Generate high-quality images using Replicate Flux")
+    st.write("Generate high-quality images using advanced models")
+
+    image_model_choice = st.selectbox(
+        "Select Image Model & Quality:",
+        ("⚡ FLUX Schnell (1 Credit - ₹10)", "🔥 FLUX 1.1 Pro (1 Credit - ₹10)", "🎨 Ideogram v3 Quality (2 Credits - ₹20)")
+    )
 
     img_prompt = st.text_input(
         "Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city"
     )
 
+    if "Schnell" in image_model_choice:
+        model_id = "black-forest-labs/flux-schnell"
+        image_cost = 1
+    elif "Pro" in image_model_choice:
+        model_id = "black-forest-labs/flux-1.1-pro"
+        image_cost = 1
+    else:
+        model_id = "ideogram-ai/ideogram-v3-quality"
+        image_cost = 2
+
+    st.write(f"💰 **Cost:** {image_cost} Credit(s)")
+
     if st.button("Generate Image 🖼️", key="btn_gen_img"):
         if not img_prompt.strip():
             st.warning("Please enter a prompt!")
-        elif credits < 1:
-            st.error("❌ Not enough credits!")
+        elif credits < image_cost:
+            st.error(f"❌ You need at least {image_cost} credit(s)!")
         else:
             with st.spinner("⏳ Generating image..."):
                 try:
                     output = replicate.run(
-                        "black-forest-labs/flux-schnell",
+                        model_id,
                         input={"prompt": img_prompt.strip()}
                     )
-                    image_url = output[0]
+                    image_url = output[0] if isinstance(output, list) else output
 
                     st.image(image_url, caption="Generated Image")
-                    deduct_credits(user_email, 1)
-                    st.success("✅ Image generated & 1 credit deducted!")
+                    deduct_credits(user_email, image_cost)
+                    st.success(f"✅ Image generated & {image_cost} credit(s) deducted!")
                 except Exception as e:
                     st.error(f"Error: {e}")
 
 # ==================== 3. REPLICATE TEXT-TO-VIDEO ====================
-elif ai_mode == "🎥 Replicate Text-to-Video (5 Credits)":
+elif ai_mode == "🎥 Replicate Text-to-Video":
     st.title("🎥 Replicate Text-to-Video Generator")
-    st.write("Generate cinematic videos from text using Replicate")
+    st.write("Generate cinematic videos using Wan 2.1")
+
+    quality_choice = st.selectbox(
+        "Select Video Quality:",
+        ("⚡ Budget - 480p (2 Credits/sec)", "🎬 HD - 720p (4 Credits/sec)")
+    )
+
+    video_duration = st.slider("Select Video Duration (Seconds):", min_value=3, max_value=10, value=5)
+
+    if "480p" in quality_choice:
+        video_model_id = "wavespeedai/wan-2.1-i2v-480p"
+        required_credits = video_duration * 2
+    else:
+        video_model_id = "wavespeedai/wan-2.1-i2v-720p"
+        required_credits = video_duration * 4
+
+    st.write(f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})")
 
     video_prompt = st.text_input(
         "Enter video prompt:", placeholder="e.g., Drone shot over mountains, 4k"
@@ -284,19 +316,19 @@ elif ai_mode == "🎥 Replicate Text-to-Video (5 Credits)":
     if st.button("Generate Video 🎬", key="btn_t2v"):
         if not video_prompt.strip():
             st.warning("Please enter a prompt!")
-        elif credits < 5:
-            st.error("❌ You need at least 5 credits!")
+        elif credits < required_credits:
+            st.error(f"❌ You need at least {required_credits} credits!")
         else:
             with st.spinner("⏳ Generating video (This may take a minute)..."):
                 try:
                     output = replicate.run(
-                        "stability-ai/stable-video-diffusion",
+                        video_model_id,
                         input={"prompt": video_prompt.strip()}
                     )
                     video_url = output
 
                     st.video(video_url)
-                    deduct_credits(user_email, 5)
-                    st.success("✅ Video generated & 5 credits deducted!")
+                    deduct_credits(user_email, required_credits)
+                    st.success(f"✅ Video generated & {required_credits} credits deducted!")
                 except Exception as e:
                     st.error(f"Error: {e}")
