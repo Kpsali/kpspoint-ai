@@ -300,21 +300,10 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
 # ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
 elif ai_mode == "🎥 Replicate Image-to-Video":
     st.title("🎥 Replicate Image-to-Video Generator")
-    st.write("Generate cinematic videos using Wan 2.1 (Image required)")
+    st.write("Generate cinematic videos using MiniMax AI")
 
-    quality_choice = st.selectbox(
-        "Select Video Quality:",
-        ("⚡ Budget - 480p (2 Credits/sec)", "🎬 HD - 720p (4 Credits/sec)")
-    )
-
-    video_duration = st.slider("Select Video Duration (Seconds):", min_value=3, max_value=10, value=5)
-
-    if "480p" in quality_choice:
-        video_model_id = "wavespeedai/wan-2.1-i2v-480p"
-        required_credits = video_duration * 2
-    else:
-        video_model_id = "wavespeedai/wan-2.1-i2v-720p"
-        required_credits = video_duration * 4
+    video_duration = st.slider("Select Video Duration (Seconds):", min_value=5, max_value=10, value=5)
+    required_credits = video_duration * 3  # 3 Credits per second
 
     st.write(f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})")
 
@@ -324,7 +313,7 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
         st.image(uploaded_image, caption="Uploaded Image", width=300)
 
     video_prompt = st.text_input(
-        "Enter video prompt/instructions:", placeholder="e.g., Camera zooming in slowly, 4k"
+        "Enter video prompt/instructions:", placeholder="e.g., Cinematic camera movement, high quality..."
     )
 
     if st.button("Generate Video 🎬", key="btn_i2v"):
@@ -335,20 +324,18 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
         elif credits < required_credits:
             st.error(f"❌ You need at least {required_credits} credits!")
         else:
-            with st.spinner("⏳ Generating video (This may take a minute)..."):
+            with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
                 try:
-                    # ഫയലിനെ ബൈനറി ഫോർമാറ്റിലേക്ക് മാറ്റുന്നു (E002 എറർ ഒഴിവാക്കാൻ)
-                    image_bytes = io.BytesIO(uploaded_image.getvalue())
-                    image_bytes.name = uploaded_image.name
-
+                    # ഫയൽ ഒബ്‌ജക്റ്റ് നേരിട്ട് നൽകുന്നു
                     inputs = {
                         "prompt": video_prompt.strip(),
-                        "image": image_bytes,
-                        "duration": video_duration
+                        "first_frame_image": uploaded_image,
+                        "prompt_optimizer": True
                     }
 
+                    # MiniMax Video Model ഉപയോഗിക്കുന്നു
                     output = replicate.run(
-                        video_model_id,
+                        "minimax/video-01",
                         input=inputs
                     )
                     video_url = output[0] if isinstance(output, list) else output
