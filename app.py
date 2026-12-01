@@ -9,46 +9,26 @@ from supabase import Client, create_client
 
 # --- Page Configuration & Styling ---
 st.set_page_config(
-    page_title="KPSPOINT AI Studio | Premium", page_icon="💎", layout="centered"
+    page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Dark Premium UI & Mobile Responsiveness (No Floating Buttons)
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style
 st.markdown(
     """
     <style>
         .stApp {
-            background: linear-gradient(135deg, #090d16 0%, #151b2b 100%);
-            color: #f8fafc;
+            background-color: #0e1117;
+            color: #ffffff;
         }
         header[data-testid="stHeader"] {
             background: transparent !important;
         }
-        .main .block-container {
-            padding-top: 2rem;
-            padding-bottom: 120px;
-        }
-        .premium-card {
-            background: rgba(30, 41, 59, 0.7);
-            backdrop-filter: blur(10px);
-            padding: 25px;
-            border-radius: 16px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-            margin-bottom: 20px;
-        }
-        .stButton button {
-            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-            color: white;
+        .card {
+            background: #1e212b;
+            padding: 20px;
             border-radius: 10px;
-            font-weight: 600;
-            border: none;
-            padding: 0.6rem 1.2rem;
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
-            transition: all 0.3s ease;
-        }
-        .stButton button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(59, 130, 246, 0.6);
+            border: 1px solid #30363d;
+            margin-bottom: 20px;
         }
         @media screen and (max-width: 768px) {
             .stChatInput {
@@ -56,8 +36,12 @@ st.markdown(
                 bottom: 10px !important;
                 left: 10px !important;
                 right: 120px !important;
-                background-color: #0f172a !important;
+                padding: 0px !important;
+                background-color: #0e1117 !important;
                 z-index: 999999 !important;
+            }
+            .main .block-container {
+                padding-bottom: 110px;
             }
         }
     </style>
@@ -135,59 +119,63 @@ def deduct_credits(email, amount):
 with st.sidebar:
     st.image(
         "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
-        width=180,
+        width=200,
     )
-    st.markdown("### 💎 KPSPOINT AI Studio")
+    st.title("KPSPOINT AI")
     st.markdown("---")
 
-    st.subheader("🔐 User Authentication")
-    user_email = st.text_input("Enter your email:")
+    st.subheader("🔐 Login / Sign Up")
+    user_email = st.text_input("Enter your email to start:")
 
     if user_email:
         credits = get_user_credits(user_email)
-        st.success(f"Logged in as:\n`{user_email}`")
-        st.metric("💎 Available Credits", credits)
+        st.success(f"Logged in: {user_email}")
+        st.metric("💰 Your Credits", credits)
 
         st.markdown("---")
-        st.subheader("💳 Instant Recharge")
-        st.write("**Special Offer:** ₹100 = 10 Credits")
+        st.subheader("💳 Recharge Credits")
+        st.write("**Price:** ₹100 = 10 Credits")
 
         st.markdown("#### 📱 UPI Scan & Pay")
         qr_buffer = generate_upi_qr()
-        st.image(qr_buffer, width=160)
+        st.image(qr_buffer, width=180)
         st.code("shoukathali.kalathingalpalliyali@federal", language=None)
 
         st.markdown("---")
-        st.markdown("#### 🌍 International Payments")
+        st.markdown("#### 🌍 International Users")
         st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
 
         st.markdown("---")
-        st.write("📸 **Send payment screenshot to:**")
+        st.write("📸 **After payment**, send screenshot to:")
         st.write("**WhatsApp:** +91 88487 03120")
-        st.write("⚡ Instant Credit Update!")
+        st.write("⚡ Added within 5 minutes!")
 
 # --- Main App UI ---
 if not user_email:
     st.markdown(
-        """
-        <div style='text-align: center; padding: 40px;'>
-            <h1 style='color: #60a5fa; font-size: 2.5rem;'>🚀 Welcome to KPSPOINT AI Studio</h1>
-            <p style='color: #94a3b8; font-size: 1.1rem;'>Please enter your email in the sidebar to access advanced AI models.</p>
-        </div>
-        """,
+        "<h1 style='text-align: center; color: #4F8BF9;'>🚀 Welcome to KPSPOINT AI Studio</h1>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "<h3 style='text-align: center; color: gray;'>Please enter your email in the sidebar to start.</h3>",
         unsafe_allow_html=True,
     )
     st.stop()
 
 credits = get_user_credits(user_email)
+if credits <= 0:
+    st.error(
+        "❌ You have 0 credits left! Please recharge from the sidebar to continue."
+    )
+    st.stop()
 
-# --- Premium Mode Selection ---
+# --- Mode Selection ---
 ai_mode = st.radio(
-    "Select AI Studio Module:",
+    "Choose Service:",
     [
-        "💬 Gemini AI Chat & Voice",
-        "🎨 Pro Image Studio (Flux & Ideogram)",
-        "🎥 Cinematic Video Studio (Wan 2.1)",
+        "💬 AI Chat & Voice",
+        "🎨 Replicate Text-to-Image",
+        "🎥 Replicate Text-to-Video",
     ],
     horizontal=True,
 )
@@ -195,13 +183,9 @@ ai_mode = st.radio(
 st.markdown("---")
 
 # ==================== 1. AI CHAT & VOICE ====================
-if ai_mode == "💬 Gemini AI Chat & Voice":
-    st.markdown("### 🤖 Advanced AI Assistant & Voice Chat")
-    st.info("ℹ️ **Billing Info:** 0.1 Credit per interaction (10 chats = 1 Credit).")
-
-    if credits <= 0:
-        st.error("❌ 0 Credits left! Please recharge from the sidebar.")
-        st.stop()
+if ai_mode == "💬 AI Chat & Voice":
+    st.title("🤖 AI Assistant & Voice Chat")
+    st.info("ℹ️ Note: 1 Credit will be deducted for every 10 chats.")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
@@ -216,73 +200,69 @@ if ai_mode == "💬 Gemini AI Chat & Voice":
             else:
                 st.markdown(message["content"])
 
-    st.markdown("#### 🎙️ Voice Query")
-    audio_value = st.audio_input("Record your voice:")
+    # Voice Input Feature
+    st.markdown("### 🎙️ Voice Input")
+    audio_value = st.audio_input("Record your voice prompt:")
 
     if audio_value is not None:
-        if st.button("🚀 Process Voice"):
+        if st.button("🚀 Send Voice Query"):
             if credits < 0.1:
-                st.error("❌ Insufficient credits!")
+                st.error("❌ Not enough credits for chat!")
             else:
                 audio_bytes = audio_value.getvalue()
+
                 st.session_state.messages.append({"role": "user", "content": audio_bytes, "is_audio": True})
                 with st.chat_message("user"):
                     st.audio(audio_bytes)
 
-                with st.spinner("💎 AI is analyzing voice..."):
-                    try:
-                        response = model.generate_content([
-                            {"mime_type": "audio/wav", "data": audio_bytes},
-                            "Listen to this audio query and answer accordingly in Pure Malayalam script.",
-                        ])
-                        ai_reply = response.text
-                        with st.chat_message("assistant"):
-                            st.markdown(ai_reply)
-                        st.session_state.messages.append(
-                            {"role": "assistant", "content": ai_reply, "is_audio": False}
-                        )
-                        deduct_credits(user_email, 0.1)
-                    except Exception as e:
-                        st.error(f"Error: {e}")
+                with st.chat_message("assistant"):
+                    with st.spinner("⏳ AI is listening and thinking..."):
+                        try:
+                            response = model.generate_content([
+                                {"mime_type": "audio/wav", "data": audio_bytes},
+                                "Listen to this audio query and answer accordingly in Pure Malayalam script.",
+                            ])
+                            st.markdown(response.text)
+                            st.session_state.messages.append(
+                                {"role": "assistant", "content": response.text, "is_audio": False}
+                            )
+                            deduct_credits(user_email, 0.1)
+                        except Exception as e:
+                            st.error(f"Error processing audio: {e}")
 
-    prompt = st.chat_input("Type your message here...")
+    prompt = st.chat_input("Ask AI anything...")
     if prompt:
         if credits < 0.1:
-            st.error("❌ Insufficient credits!")
+            st.error("❌ Not enough credits for chat!")
         else:
             st.session_state.messages.append({"role": "user", "content": prompt, "is_audio": False})
             with st.chat_message("user"):
                 st.markdown(prompt)
 
-            with st.spinner("💎 AI is thinking..."):
-                try:
-                    response = st.session_state.chat_session.send_message(prompt)
-                    ai_reply = response.text
-                    with st.chat_message("assistant"):
-                        st.markdown(ai_reply)
-                    st.session_state.messages.append(
-                        {"role": "assistant", "content": ai_reply, "is_audio": False}
-                    )
-                    deduct_credits(user_email, 0.1)
-                except Exception as e:
-                    st.error(f"Error: {e}")
+            with st.chat_message("assistant"):
+                with st.spinner("⏳ AI is thinking..."):
+                    try:
+                        response = st.session_state.chat_session.send_message(prompt)
+                        st.markdown(response.text)
+                        st.session_state.messages.append(
+                            {"role": "assistant", "content": response.text, "is_audio": False}
+                        )
+                        deduct_credits(user_email, 0.1)
+                    except Exception as e:
+                        st.error(f"Error: {e}")
 
-# ==================== 2. PRO IMAGE STUDIO ====================
-elif ai_mode == "🎨 Pro Image Studio (Flux & Ideogram)":
-    if credits <= 0:
-        st.error("❌ 0 Credits left! Please recharge from the sidebar.")
-        st.stop()
-
-    st.markdown("### 🎨 Pro Image Generation Studio")
-    st.write("Create stunning, studio-grade visuals powered by top-tier generative models.")
+# ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
+elif ai_mode == "🎨 Replicate Text-to-Image":
+    st.title("🎨 Replicate Text-to-Image Generator")
+    st.write("Generate high-quality images using advanced models")
 
     image_model_choice = st.selectbox(
-        "Select Generative Model:",
+        "Select Image Model & Quality:",
         ("⚡ FLUX Schnell (1 Credit - ₹10)", "🔥 FLUX 1.1 Pro (1 Credit - ₹10)", "🎨 Ideogram v3 Quality (2 Credits - ₹20)")
     )
 
-    img_prompt = st.text_area(
-        "Enter detailed prompt:", placeholder="e.g., Cinematic portrait of a cyberpunk samurai, neon lighting, 8k resolution..."
+    img_prompt = st.text_input(
+        "Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city"
     )
 
     if "Schnell" in image_model_choice:
@@ -295,15 +275,15 @@ elif ai_mode == "🎨 Pro Image Studio (Flux & Ideogram)":
         model_id = "ideogram-ai/ideogram-v3-quality"
         image_cost = 2
 
-    st.markdown(f"💎 **Required Credits:** `{image_cost} Credit(s)`")
+    st.write(f"💰 **Cost:** {image_cost} Credit(s)")
 
-    if st.button("✨ Generate Masterpiece", key="btn_gen_img"):
+    if st.button("Generate Image 🖼️", key="btn_gen_img"):
         if not img_prompt.strip():
-            st.warning("Please enter a prompt first!")
+            st.warning("Please enter a prompt!")
         elif credits < image_cost:
             st.error(f"❌ You need at least {image_cost} credit(s)!")
         else:
-            with st.spinner("💎 Crafting your image with AI... Please wait..."):
+            with st.spinner("⏳ Generating image..."):
                 try:
                     output = replicate.run(
                         model_id,
@@ -311,27 +291,23 @@ elif ai_mode == "🎨 Pro Image Studio (Flux & Ideogram)":
                     )
                     image_url = output[0] if isinstance(output, list) else output
 
-                    st.image(image_url, caption="Generated Masterpiece", use_container_width=True)
+                    st.image(image_url, caption="Generated Image")
                     deduct_credits(user_email, image_cost)
-                    st.success(f"✅ Success! {image_cost} credit(s) deducted.")
+                    st.success(f"✅ Image generated & {image_cost} credit(s) deducted!")
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# ==================== 3. CINEMATIC VIDEO STUDIO ====================
-elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
-    if credits <= 0:
-        st.error("❌ 0 Credits left! Please recharge from the sidebar.")
-        st.stop()
-
-    st.markdown("### 🎥 Cinematic Video Generation Studio")
-    st.write("Turn your text prompts into cinematic, high-definition AI videos using Wan 2.1.")
+# ==================== 3. REPLICATE TEXT-TO-VIDEO ====================
+elif ai_mode == "🎥 Replicate Text-to-Video":
+    st.title("🎥 Replicate Text-to-Video Generator")
+    st.write("Generate cinematic videos using Wan 2.1")
 
     quality_choice = st.selectbox(
-        "Select Resolution & Tier:",
-        ("⚡ Standard - 480p (2 Credits/sec)", "🎬 Cinematic HD - 720p (4 Credits/sec)")
+        "Select Video Quality:",
+        ("⚡ Budget - 480p (2 Credits/sec)", "🎬 HD - 720p (4 Credits/sec)")
     )
 
-    video_duration = st.slider("Select Duration (Seconds):", min_value=3, max_value=30, value=5)
+    video_duration = st.slider("Select Video Duration (Seconds):", min_value=3, max_value=10, value=5)
 
     if "480p" in quality_choice:
         video_model_id = "wavespeedai/wan-2.1-i2v-480p"
@@ -340,19 +316,19 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
         video_model_id = "wavespeedai/wan-2.1-i2v-720p"
         required_credits = video_duration * 4
 
-    st.markdown(f"💎 **Total Cost:** `{required_credits} Credits` (₹{required_credits * 10})")
+    st.write(f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})")
 
     video_prompt = st.text_input(
-        "Enter cinematic prompt:", placeholder="e.g., Drone shot flying through snowy mountain peaks at sunset, photorealistic..."
+        "Enter video prompt:", placeholder="e.g., Drone shot over mountains, 4k"
     )
 
-    if st.button("🎬 Render AI Video", key="btn_t2v"):
+    if st.button("Generate Video 🎬", key="btn_t2v"):
         if not video_prompt.strip():
-            st.warning("Please enter a prompt first!")
+            st.warning("Please enter a prompt!")
         elif credits < required_credits:
             st.error(f"❌ You need at least {required_credits} credits!")
         else:
-            with st.spinner("💎 Rendering cinematic video... This may take up to a minute..."):
+            with st.spinner("⏳ Generating video (This may take a minute)..."):
                 try:
                     output = replicate.run(
                         video_model_id,
@@ -362,6 +338,6 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
 
                     st.video(video_url)
                     deduct_credits(user_email, required_credits)
-                    st.success(f"✅ Video rendered & {required_credits} credits deducted!")
+                    st.success(f"✅ Video generated & {required_credits} credits deducted!")
                 except Exception as e:
                     st.error(f"Error: {e}")
