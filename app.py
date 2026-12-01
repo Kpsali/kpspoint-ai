@@ -214,9 +214,6 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
                 with st.chat_message("user"):
                     st.audio(audio_bytes)
 
-                with st.session_state.messages.append({"role": "assistant", "content": "", "is_audio": False}):
-                    pass
-
                 with st.chat_message("assistant"):
                     with st.spinner("⏳ AI is listening and thinking..."):
                         try:
@@ -225,7 +222,9 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
                                 "Listen to this audio query and answer accordingly in Pure Malayalam script.",
                             ])
                             st.markdown(response.text)
-                            st.session_state.messages[-1]["content"] = response.text
+                            st.session_state.messages.append(
+                                {"role": "assistant", "content": response.text, "is_audio": False}
+                            )
                             deduct_credits(user_email, 0.1)
                             st.success("✅ 0.1 Credit deducted.")
                             st.rerun()
@@ -244,8 +243,6 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
             with st.chat_message("assistant"):
                 with st.spinner("⏳ AI is thinking..."):
                     try:
-                        response = model.session.send_message(prompt) if hasattr(model, 'session') else model.start_chat().send_message(prompt)
-                        # Using chat_session properly
                         response = st.session_state.chat_session.send_message(prompt)
                         st.markdown(response.text)
                         st.session_state.messages.append(
@@ -336,7 +333,7 @@ elif ai_mode == "🎥 Replicate Text-to-Video":
     )
 
     if st.button("Generate Video 🎬", key="btn_t2v"):
-        if not video_prompt.strip():
+        if not video_prompt.script if 'script' in locals() else not video_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < required_credits:
             st.error(f"❌ You need at least {required_credits} credits!")
