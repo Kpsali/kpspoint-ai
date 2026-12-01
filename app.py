@@ -53,7 +53,7 @@ st.markdown(
         /* Floating Buttons */
         .top-btn {
             position: fixed;
-            bottom: 40px;
+            bottom: 50px;
             right: 30px;
             background: #3b82f6;
             color: white;
@@ -71,7 +71,7 @@ st.markdown(
         }
         .bottom-btn {
             position: fixed;
-            top: 30px;
+            top: 35px;
             right: 20px;
             background: rgba(59, 130, 246, 0.2);
             border: 1px solid #3b82f6;
