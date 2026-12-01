@@ -370,12 +370,12 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
     video_tier = st.selectbox(
         "Select Video Model & Resolution:",
         (
-            "⚡ Draft 720p (t2v_i2v_draft) - ₹8 / sec",
-            "🎬 Standard 720p (t2v_i2v) - ₹21 / sec",
-            "🔥 Cinematic 1080p (t2v_i2v) - ₹34 / sec",
-            "🌀 Video-to-Video Draft 720p (v2v_draft) - ₹15 / sec",
-            "🚀 Video-to-Video 720p (v2v) - ₹47 / sec",
-            "💎 Video-to-Video 1080p (v2v) - ₹62 / sec",
+            "⚡ Draft 720p (t2v_i2v_draft) - ₹13 / sec",
+            "🎬 Standard 720p (t2v_i2v) - ₹26 / sec",
+            "🔥 Cinematic 1080p (t2v_i2v) - ₹39 / sec",
+            "🌀 Video-to-Video Draft 720p (v2v_draft) - ₹24 / sec",
+            "🚀 Video-to-Video 720p (v2v) - ₹55 / sec",
+            "💎 Video-to-Video 1080p (v2v) - ₹75 / sec",
         ),
     )
 
