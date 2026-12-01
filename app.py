@@ -434,6 +434,7 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
                         "duration": video_duration
                     }
 
+                    # Fix: Pass file as a file object (binary stream) so Replicate can handle it correctly
                     if uploaded_file is not None:
                         inputs["image"] = uploaded_file
 
