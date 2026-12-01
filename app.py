@@ -87,7 +87,6 @@ model = genai.GenerativeModel(
     model_name="gemini-2.5-flash", system_instruction=SYSTEM_INSTRUCTION
 )
 
-
 # --- Helper Functions ---
 def generate_upi_qr():
     upi_id = "shoukathali.kalathingalpalliyali@federal"
@@ -103,7 +102,6 @@ def generate_upi_qr():
     img.save(buffer, format="PNG")
     buffer.seek(0)
     return buffer
-
 
 def get_user_credits(email):
     try:
@@ -124,7 +122,6 @@ def get_user_credits(email):
         st.error(f"Database Error: {e}")
         return 0
 
-
 def deduct_credits(email, amount):
     current_credits = get_user_credits(email)
     new_credits = current_credits - amount
@@ -132,7 +129,6 @@ def deduct_credits(email, amount):
         "email", email
     ).execute()
     return new_credits
-
 
 # --- Sidebar UI ---
 with st.sidebar:
@@ -228,32 +224,21 @@ if ai_mode == "💬 Gemini AI Chat & Voice":
                 st.error("❌ Insufficient credits!")
             else:
                 audio_bytes = audio_value.getvalue()
-                st.session_state.messages.append(
-                    {"role": "user", "content": audio_bytes, "is_audio": True}
-                )
+                st.session_state.messages.append({"role": "user", "content": audio_bytes, "is_audio": True})
                 with st.chat_message("user"):
                     st.audio(audio_bytes)
 
                 with st.spinner("💎 AI is analyzing voice..."):
                     try:
-                        response = model.generate_content(
-                            [
-                                {
-                                    "mime_type": "audio/wav",
-                                    "data": audio_bytes,
-                                },
-                                "Listen to this audio query and answer accordingly in Pure Malayalam script.",
-                            ]
-                        )
+                        response = model.generate_content([
+                            {"mime_type": "audio/wav", "data": audio_bytes},
+                            "Listen to this audio query and answer accordingly in Pure Malayalam script.",
+                        ])
                         ai_reply = response.text
                         with st.chat_message("assistant"):
                             st.markdown(ai_reply)
                         st.session_state.messages.append(
-                            {
-                                "role": "assistant",
-                                "content": ai_reply,
-                                "is_audio": False,
-                            }
+                            {"role": "assistant", "content": ai_reply, "is_audio": False}
                         )
                         deduct_credits(user_email, 0.1)
                     except Exception as e:
@@ -264,26 +249,18 @@ if ai_mode == "💬 Gemini AI Chat & Voice":
         if credits < 0.1:
             st.error("❌ Insufficient credits!")
         else:
-            st.session_state.messages.append(
-                {"role": "user", "content": prompt, "is_audio": False}
-            )
+            st.session_state.messages.append({"role": "user", "content": prompt, "is_audio": False})
             with st.chat_message("user"):
                 st.markdown(prompt)
 
             with st.spinner("💎 AI is thinking..."):
                 try:
-                    response = st.session_state.chat_session.send_message(
-                        prompt
-                    )
+                    response = st.session_state.chat_session.send_message(prompt)
                     ai_reply = response.text
                     with st.chat_message("assistant"):
                         st.markdown(ai_reply)
                     st.session_state.messages.append(
-                        {
-                            "role": "assistant",
-                            "content": ai_reply,
-                            "is_audio": False,
-                        }
+                        {"role": "assistant", "content": ai_reply, "is_audio": False}
                     )
                     deduct_credits(user_email, 0.1)
                 except Exception as e:
@@ -296,22 +273,15 @@ elif ai_mode == "🎨 Pro Image Studio (Flux & Ideogram)":
         st.stop()
 
     st.markdown("### 🎨 Pro Image Generation Studio")
-    st.write(
-        "Create stunning, studio-grade visuals powered by top-tier generative models."
-    )
+    st.write("Create stunning, studio-grade visuals powered by top-tier generative models.")
 
     image_model_choice = st.selectbox(
         "Select Generative Model:",
-        (
-            "⚡ FLUX Schnell (1 Credit - ₹10)",
-            "🔥 FLUX 1.1 Pro (1 Credit - ₹10)",
-            "🎨 Ideogram v3 Quality (2 Credits - ₹20)",
-        ),
+        ("⚡ FLUX Schnell (1 Credit - ₹10)", "🔥 FLUX 1.1 Pro (1 Credit - ₹10)", "🎨 Ideogram v3 Quality (2 Credits - ₹20)")
     )
 
     img_prompt = st.text_area(
-        "Enter detailed prompt:",
-        placeholder="e.g., Cinematic portrait of a cyberpunk samurai, neon lighting, 8k resolution...",
+        "Enter detailed prompt:", placeholder="e.g., Cinematic portrait of a cyberpunk samurai, neon lighting, 8k resolution..."
     )
 
     if "Schnell" in image_model_choice:
@@ -332,39 +302,28 @@ elif ai_mode == "🎨 Pro Image Studio (Flux & Ideogram)":
         elif credits < image_cost:
             st.error(f"❌ You need at least {image_cost} credit(s)!")
         else:
-            with st.spinner(
-                "💎 Crafting your image with AI... Please wait..."
-            ):
+            with st.spinner("💎 Crafting your image with AI... Please wait..."):
                 try:
                     output = replicate.run(
-                        model_id, input={"prompt": img_prompt.strip()}
+                        model_id,
+                        input={"prompt": img_prompt.strip()}
                     )
-                    image_url = (
-                        output[0] if isinstance(output, list) else output
-                    )
+                    image_url = output[0] if isinstance(output, list) else output
 
-                    st.image(
-                        image_url,
-                        caption="Generated Masterpiece",
-                        use_container_width=True,
-                    )
+                    st.image(image_url, caption="Generated Masterpiece", use_container_width=True)
                     deduct_credits(user_email, image_cost)
-                    st.success(
-                        f"✅ Success! {image_cost} credit(s) deducted."
-                    )
+                    st.success(f"✅ Success! {image_cost} credit(s) deducted.")
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# ==================== 3. CINEMATIC VIDEO STUDIO (WITH PROFIT PRICING) ====================
+# ==================== 3. CINEMATIC VIDEO STUDIO (WITH PROFIT & IMAGE-TO-PROMPT) ====================
 elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
     if credits <= 0:
         st.error("❌ 0 Credits left! Please recharge from the sidebar.")
         st.stop()
 
     st.markdown("### 🎥 Cinematic Video Generation Studio")
-    st.write(
-        "Generate high-quality AI videos (Text-to-Video, Image-to-Video, and Video-to-Video)."
-    )
+    st.write("Generate high-quality AI videos (Text-to-Video, Image-to-Video, and Video-to-Video).")
 
     # Model Variant & Pricing Configuration (with 20% Profit Added)
     video_tier = st.selectbox(
@@ -380,12 +339,7 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
     )
 
     # Duration input
-    video_duration = st.slider(
-        "Select Output Video Duration (Seconds):",
-        min_value=2,
-        max_value=15,
-        value=5,
-    )
+    video_duration = st.slider("Select Output Video Duration (Seconds):", min_value=2, max_value=15, value=5)
 
     # Extract pricing details accurately based on selection
     if "Draft 720p" in video_tier and "Video-to-Video" not in video_tier:
@@ -438,23 +392,35 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
     input_video = None
 
     if "v2v" in model_variant:
-        input_video = st.file_uploader(
-            "Upload Source Video for Continuation (V2V):",
-            type=["mp4", "mov", "avi"],
-        )
+        input_video = st.file_uploader("Upload Source Video for Continuation (V2V):", type=["mp4", "mov", "avi"])
         if input_video is not None:
             st.video(input_video)
     elif "i2v" in model_variant or "draft" in model_variant:
-        uploaded_file = st.file_uploader(
-            "Upload Image (Optional for I2V / Image-to-Video):",
-            type=["jpg", "jpeg", "png"],
-        )
+        uploaded_file = st.file_uploader("Upload Source Image (For Image-to-Video):", type=["jpg", "jpeg", "png"])
         if uploaded_file is not None:
             st.image(uploaded_file, caption="Source Image", width=300)
 
+            # --- AI Prompt Generator from Image ---
+            if st.button("✨ Generate Prompt from Image (Gemini AI)"):
+                with st.spinner("Analyzing image and creating cinematic prompt..."):
+                    try:
+                        pil_img = Image.open(uploaded_file)
+                        gemini_vision_model = genai.GenerativeModel("gemini-2.5-flash")
+                        prompt_response = gemini_vision_model.generate_content([
+                            pil_img, 
+                            "Analyze this image and write a highly detailed, cinematic video generation prompt describing movement, lighting, and atmosphere in English."
+                        ])
+                        st.session_state["generated_video_prompt"] = prompt_response.text
+                        st.success("✅ Prompt successfully generated from image!")
+                    except Exception as e:
+                        st.error(f"Error generating prompt: {e}")
+
+    # Prompt Input Box (Pre-filled if generated from image)
+    default_prompt = st.session_state.get("generated_video_prompt", "")
     video_prompt = st.text_input(
-        "Enter Video Prompt / Instructions:",
-        placeholder="e.g., Cinematic camera movement, dramatic lighting...",
+        "Enter or Generate Video Prompt / Instructions:",
+        value=default_prompt,
+        placeholder="e.g., Cinematic camera movement, dramatic lighting, 4k..."
     )
 
     if st.button("🎬 Render AI Video", key="btn_video_render"):
@@ -463,17 +429,13 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
         elif "v2v" in model_variant and input_video is None:
             st.warning("Please upload a source video for Video-to-Video!")
         elif credits < required_credits:
-            st.error(
-                f"❌ Insufficient credits! You need {required_credits} credits (₹{total_inr})."
-            )
+            st.error(f"❌ Insufficient credits! You need {required_credits} credits (₹{total_inr}).")
         else:
-            with st.spinner(
-                "💎 Rendering video via AI... This may take a few moments..."
-            ):
+            with st.spinner("💎 Rendering video via AI... This may take a few moments..."):
                 try:
                     inputs = {
                         "prompt": video_prompt.strip(),
-                        "duration": video_duration,
+                        "duration": video_duration
                     }
 
                     if uploaded_file is not None:
@@ -485,17 +447,14 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
                         inputs["video"] = video_url_upload
 
                     # Run Replicate model
-                    output = replicate.run(replicate_model, input=inputs)
-                    result_video_url = (
-                        output[0] if isinstance(output, list) else output
+                    output = replicate.run(
+                        replicate_model,
+                        input=inputs
                     )
+                    result_video_url = output[0] if isinstance(output, list) else output
 
                     st.video(result_video_url)
                     deduct_credits(user_email, required_credits)
-                    st.success(
-                        f"✅ Video successfully generated! {required_credits} credits deducted."
-                    )
+                    st.success(f"✅ Video successfully generated! {required_credits} credits deducted.")
                 except Exception as e:
-                    st.error(
-                        f"Error during video generation: {e}. Please check model IDs or API limits."
-                    )
+                    st.error(f"Error during video generation: {e}. Please check model IDs or API limits.")
