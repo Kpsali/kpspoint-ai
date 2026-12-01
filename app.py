@@ -192,39 +192,46 @@ if ai_mode == "💬 AI Chat & Voice":
     if "chat_session" not in st.session_state:
         st.session_state.chat_session = model.start_chat(history=[])
 
+    if "last_audio_bytes" not in st.session_state:
+        st.session_state.last_audio_bytes = None
+
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+            if message["role"] == "user" and message.get("is_audio"):
+                st.audio(message["content"])
+            else:
+                st.markdown(message["content"])
 
     # Voice Input Feature using Streamlit Audio Input
     st.markdown("### 🎙️ Voice Input")
-    audio_value = st.audio_input("Record your voice prompt:")
+    audio_value = st.audio_input("Record your voice prompt:", key="unique_audio_input")
     prompt = st.chat_input("Ask AI anything...")
 
     if audio_value is not None:
-        with st.chat_message("user"):
-            st.audio(audio_value)
+        audio_bytes = audio_value.getvalue()
+        if audio_bytes != st.session_state.last_audio_bytes:
+            st.session_state.last_audio_bytes = audio_bytes
 
-        with st.chat_message("assistant"):
-            with st.spinner("⏳ AI is listening and thinking..."):
-                try:
-                    audio_bytes = audio_value.getvalue()
-                    response = model.generate_content([
-                        {"mime_type": "audio/wav", "data": audio_bytes},
-                        "Listen to this audio query and answer accordingly in Pure Malayalam script.",
-                    ])
-                    st.markdown(response.text)
-                    st.session_state.messages.append(
-                        {"role": "user", "content": "🎙️ [Voice Input]"}
-                    )
-                    st.session_state.messages.append(
-                        {"role": "assistant", "content": response.text}
-                    )
-                except Exception as e:
-                    st.error(f"Error processing audio: {e}")
+            st.session_state.messages.append({"role": "user", "content": audio_bytes, "is_audio": True})
+            with st.chat_message("user"):
+                st.audio(audio_bytes)
+
+            with st.chat_message("assistant"):
+                with st.spinner("⏳ AI is listening and thinking..."):
+                    try:
+                        response = model.generate_content([
+                            {"mime_type": "audio/wav", "data": audio_bytes},
+                            "Listen to this audio query and answer accordingly in Pure Malayalam script.",
+                        ])
+                        st.markdown(response.text)
+                        st.session_state.messages.append(
+                            {"role": "assistant", "content": response.text, "is_audio": False}
+                        )
+                    except Exception as e:
+                        st.error(f"Error processing audio: {e}")
 
     elif prompt:
-        st.session_state.messages.append({"role": "user", "content": prompt})
+        st.session_state.messages.append({"role": "user", "content": prompt, "is_audio": False})
         with st.chat_message("user"):
             st.markdown(prompt)
 
@@ -234,7 +241,7 @@ if ai_mode == "💬 AI Chat & Voice":
                     response = st.session_state.chat_session.send_message(prompt)
                     st.markdown(response.text)
                     st.session_state.messages.append(
-                        {"role": "assistant", "content": response.text}
+                        {"role": "assistant", "content": response.text, "is_audio": False}
                     )
                 except Exception as e:
                     st.error(f"Error: {e}")
