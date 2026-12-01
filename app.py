@@ -192,9 +192,6 @@ if ai_mode == "💬 AI Chat & Voice":
     if "chat_session" not in st.session_state:
         st.session_state.chat_session = model.start_chat(history=[])
 
-    if "last_audio_bytes" not in st.session_state:
-        st.session_state.last_audio_bytes = None
-
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             if message["role"] == "user" and message.get("is_audio"):
@@ -202,15 +199,13 @@ if ai_mode == "💬 AI Chat & Voice":
             else:
                 st.markdown(message["content"])
 
-    # Voice Input Feature using Streamlit Audio Input
+    # Voice Input Feature
     st.markdown("### 🎙️ Voice Input")
-    audio_value = st.audio_input("Record your voice prompt:", key="unique_audio_input")
-    prompt = st.chat_input("Ask AI anything...")
+    audio_value = st.audio_input("Record your voice prompt:")
 
     if audio_value is not None:
-        audio_bytes = audio_value.getvalue()
-        if audio_bytes != st.session_state.last_audio_bytes:
-            st.session_state.last_audio_bytes = audio_bytes
+        if st.button("🚀 Send Voice Query"):
+            audio_bytes = audio_value.getvalue()
 
             st.session_state.messages.append({"role": "user", "content": audio_bytes, "is_audio": True})
             with st.chat_message("user"):
@@ -230,7 +225,8 @@ if ai_mode == "💬 AI Chat & Voice":
                     except Exception as e:
                         st.error(f"Error processing audio: {e}")
 
-    elif prompt:
+    prompt = st.chat_input("Ask AI anything...")
+    if prompt:
         st.session_state.messages.append({"role": "user", "content": prompt, "is_audio": False})
         with st.chat_message("user"):
             st.markdown(prompt)
