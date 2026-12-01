@@ -297,6 +297,8 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
                 except Exception as e:
                     st.error(f"Error: {e}")
 
+import tempfile
+
 # ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
 elif ai_mode == "🎥 Replicate Image-to-Video":
     st.title("🎥 Replicate Image-to-Video Generator")
@@ -326,21 +328,28 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
         else:
             with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
                 try:
-                    # ഫയലിനെ BytesIO ഒബ്‌ജക്റ്റാക്കി മാറ്റുന്നു (Invalid data type എറർ ഒഴിവാക്കാൻ)
-                    image_bytes = io.BytesIO(uploaded_image.read())
-                    image_bytes.name = uploaded_image.name
+                    # അപ്‌ലോഡ് ചെയ്ത ഫയലിനെ ഒരു ടെംപററി ഫയലായി സേവ് ചെയ്യുന്നു
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp_file:
+                        tmp_file.write(uploaded_image.getvalue())
+                        tmp_file_path = tmp_file.name
 
-                    inputs = {
-                        "prompt": video_prompt.strip(),
-                        "first_frame_image": image_bytes,
-                        "prompt_optimizer": True
-                    }
+                    # ടെംപററി ഫയൽ തുറന്ന് ബൈനറി ആയി നൽകുന്നു
+                    with open(tmp_file_path, "rb") as image_file:
+                        inputs = {
+                            "prompt": video_prompt.strip(),
+                            "first_frame_image": image_file,
+                            "prompt_optimizer": True
+                        }
 
-                    # MiniMax Video Model ഉപയോഗിക്കുന്നു
-                    output = replicate.run(
-                        "minimax/video-01",
-                        input=inputs
-                    )
+                        # MiniMax Video Model ഉപയോഗിക്കുന്നു
+                        output = replicate.run(
+                            "minimax/video-01",
+                            input=inputs
+                        )
+
+                    # ഉപയോഗശേഷം ടെംപററി ഫയൽ ഡിലീറ്റ് ചെയ്യാം
+                    os.unlink(tmp_file_path)
+
                     video_url = output[0] if isinstance(output, list) else output
 
                     st.video(video_url)
