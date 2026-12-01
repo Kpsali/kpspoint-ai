@@ -278,12 +278,12 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
     st.write(f"💰 **Cost:** {image_cost} Credit(s)")
 
     if st.button("Generate Image 🖼️", key="btn_gen_img"):
-        if not img_prompt.strip():
+     if not img_prompt.strip():
             st.warning("Please enter a prompt!")
-        elif credits < image_cost:
+     elif credits < image_cost:
             st.error(f"❌ You need at least {image_cost} credit(s)!")
-        else:
-            with st.spinner("⏳ Generating image..."):
+     else:
+     with st.spinner("⏳ Generating image..."):
                 try:
                     output = replicate.run(
                         model_id,
@@ -302,7 +302,7 @@ import tempfile
 import tempfile
 
 # ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
-elif ai_mode == "🎥 Replicate Image-to-Video":
+    elif ai_mode == "🎥 Replicate Image-to-Video":
     st.title("🎥 Replicate Image-to-Video Generator")
     st.write("Generate cinematic videos using MiniMax AI")
 
