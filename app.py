@@ -214,21 +214,21 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
                 with st.chat_message("user"):
                     st.audio(audio_bytes)
 
-                with st.chat_message("assistant"):
-                    with st.spinner("⏳ AI is listening and thinking..."):
-                        try:
-                            response = model.generate_content([
-                                {"mime_type": "audio/wav", "data": audio_bytes},
-                                "Listen to this audio query and answer accordingly in Pure Malayalam script.",
-                            ])
-                            st.markdown(response.text)
-                            st.session_state.messages.append(
-                                {"role": "assistant", "content": response.text, "is_audio": False}
-                            )
-                            deduct_credits(user_email, 0.1)
-                            st.success("✅ 0.1 Credit deducted.")
-                        except Exception as e:
-                            st.error(f"Error processing audio: {e}")
+                with st.spinner("⏳ AI is listening and thinking..."):
+                    try:
+                        response = model.generate_content([
+                            {"mime_type": "audio/wav", "data": audio_bytes},
+                            "Listen to this audio query and answer accordingly in Pure Malayalam script.",
+                        ])
+                        ai_reply = response.text
+                        st.markdown(ai_reply)
+                        st.session_state.messages.append(
+                            {"role": "assistant", "content": ai_reply, "is_audio": False}
+                        )
+                        deduct_credits(user_email, 0.1)
+                        st.success("✅ 0.1 Credit deducted.")
+                    except Exception as e:
+                        st.error(f"Error processing audio: {e}")
 
     prompt = st.chat_input("Ask AI anything...")
     if prompt:
@@ -239,17 +239,17 @@ if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
             with st.chat_message("user"):
                 st.markdown(prompt)
 
-            with st.chat_message("assistant"):
-                with st.spinner("⏳ AI is thinking..."):
-                    try:
-                        response = st.session_state.chat_session.send_message(prompt)
-                        st.markdown(response.text)
-                        st.session_state.messages.append(
-                            {"role": "assistant", "content": response.text, "is_audio": False}
-                        )
-                        deduct_credits(user_email, 0.1)
-                    except Exception as e:
-                        st.error(f"Error: {e}")
+            with st.spinner("⏳ AI is thinking..."):
+                try:
+                    response = st.session_state.chat_session.send_message(prompt)
+                    ai_reply = response.text
+                    st.markdown(ai_reply)
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": ai_reply, "is_audio": False}
+                    )
+                    deduct_credits(user_email, 0.1)
+                except Exception as e:
+                    st.error(f"Error: {e}")
 
 # ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
 elif ai_mode == "🎨 Replicate Text-to-Image":
@@ -340,7 +340,7 @@ elif ai_mode == "🎥 Replicate Text-to-Video":
                 try:
                     output = replicate.run(
                         video_model_id,
-                        input={"prompt": video_prompt.strip()}
+                        input={"prompt": video_prompt.script if 'script' in locals() else video_prompt.strip()}
                     )
                     video_url = output
 
