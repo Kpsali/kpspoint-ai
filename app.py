@@ -413,4 +413,4 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan 2.1)":
                     st.error(f"Error: {e}")
 
     # --- Bottom Anchor for Scroll ---
-    st.markdown("<div id='bottom-anchor'></div>", unsafe_allow_html=True)s
+    st.markdown("<div id='bottom-anchor'></div>", unsafe_allow_html=True)
