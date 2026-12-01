@@ -163,17 +163,12 @@ if not user_email:
     st.stop()
 
 credits = get_user_credits(user_email)
-if credits <= 0:
-    st.error(
-        "❌ You have 0 credits left! Please recharge from the sidebar to continue."
-    )
-    st.stop()
 
 # --- Mode Selection ---
 ai_mode = st.radio(
     "Choose Service:",
     [
-        "💬 AI Chat & Voice",
+        "💬 AI Chat & Voice (0.1 Credit/chat)",
         "🎨 Replicate Text-to-Image",
         "🎥 Replicate Text-to-Video",
     ],
@@ -182,10 +177,14 @@ ai_mode = st.radio(
 
 st.markdown("---")
 
-# ==================== 1. AI CHAT & VOICE ====================
-if ai_mode == "💬 AI Chat & Voice":
+# ==================== 1. AI CHAT & VOICE (PAID) ====================
+if ai_mode == "💬 AI Chat & Voice (0.1 Credit/chat)":
     st.title("🤖 AI Assistant & Voice Chat")
-    st.info("ℹ️ Note: 1 Credit will be deducted for every 10 chats.")
+    st.info("ℹ️ **Billing Info:** 0.1 Credit (₹1) will be deducted per chat or voice query (10 chats = 1 Credit).")
+
+    if credits <= 0:
+        st.error("❌ You have 0 credits left! Please recharge from the sidebar to continue chatting.")
+        st.stop()
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
@@ -215,6 +214,9 @@ if ai_mode == "💬 AI Chat & Voice":
                 with st.chat_message("user"):
                     st.audio(audio_bytes)
 
+                with st.session_state.messages.append({"role": "assistant", "content": "", "is_audio": False}):
+                    pass
+
                 with st.chat_message("assistant"):
                     with st.spinner("⏳ AI is listening and thinking..."):
                         try:
@@ -223,10 +225,10 @@ if ai_mode == "💬 AI Chat & Voice":
                                 "Listen to this audio query and answer accordingly in Pure Malayalam script.",
                             ])
                             st.markdown(response.text)
-                            st.session_state.messages.append(
-                                {"role": "assistant", "content": response.text, "is_audio": False}
-                            )
+                            st.session_state.messages[-1]["content"] = response.text
                             deduct_credits(user_email, 0.1)
+                            st.success("✅ 0.1 Credit deducted.")
+                            st.rerun()
                         except Exception as e:
                             st.error(f"Error processing audio: {e}")
 
@@ -242,17 +244,24 @@ if ai_mode == "💬 AI Chat & Voice":
             with st.chat_message("assistant"):
                 with st.spinner("⏳ AI is thinking..."):
                     try:
+                        response = model.session.send_message(prompt) if hasattr(model, 'session') else model.start_chat().send_message(prompt)
+                        # Using chat_session properly
                         response = st.session_state.chat_session.send_message(prompt)
                         st.markdown(response.text)
                         st.session_state.messages.append(
                             {"role": "assistant", "content": response.text, "is_audio": False}
                         )
                         deduct_credits(user_email, 0.1)
+                        st.rerun()
                     except Exception as e:
                         st.error(f"Error: {e}")
 
 # ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
 elif ai_mode == "🎨 Replicate Text-to-Image":
+    if credits <= 0:
+        st.error("❌ You have 0 credits left! Please recharge from the sidebar to generate images.")
+        st.stop()
+
     st.title("🎨 Replicate Text-to-Image Generator")
     st.write("Generate high-quality images using advanced models")
 
@@ -299,6 +308,10 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
 
 # ==================== 3. REPLICATE TEXT-TO-VIDEO ====================
 elif ai_mode == "🎥 Replicate Text-to-Video":
+    if credits <= 0:
+        st.error("❌ You have 0 credits left! Please recharge from the sidebar to generate videos.")
+        st.stop()
+
     st.title("🎥 Replicate Text-to-Video Generator")
     st.write("Generate cinematic videos using Wan 2.1")
 
