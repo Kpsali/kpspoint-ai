@@ -299,9 +299,10 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
 
 import tempfile
 
-# ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
+import tempfile
 
- elif ai_mode == "🎥 Replicate Image-to-Video":
+# ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
+elif ai_mode == "🎥 Replicate Image-to-Video":
     st.title("🎥 Replicate Image-to-Video Generator")
     st.write("Generate cinematic videos using MiniMax AI")
 
