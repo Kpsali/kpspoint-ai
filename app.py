@@ -325,19 +325,6 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
     st.markdown("### 🎥 Cinematic Video Generation Studio")
     st.write("Generate high-quality AI videos (Text-to-Video, Image-to-Video, and Video-to-Video).")
 
-    # Model Variant & Pricing Configuration (with 20% Profit Added)
-    video_tier = st.selectbox(
-        "Select Video Model & Resolution:",
-        (
-            "⚡ Draft 720p (t2v_i2v_draft) - ₹13 / sec",
-            "🎬 Standard 720p (t2v_i2v) - ₹21 / sec",
-            "🔥 Cinematic 1080p (t2v_i2v) - ₹34 / sec",
-            "🌀 Video-to-Video Draft 720p (v2v_draft) - ₹15 / sec",
-            "🚀 Video-to-Video 720p (v2v) - ₹47 / sec",
-            "💎 Video-to-Video 1080p (v2v) - ₹62 / sec",
-        ),
-    )
-
     # Duration input
     video_duration = st.slider("Select Output Video Duration (Seconds):", min_value=2, max_value=15, value=5)
 
