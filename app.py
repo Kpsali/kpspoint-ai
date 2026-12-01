@@ -277,17 +277,17 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
 
     st.write(f"💰 **Cost:** {image_cost} Credit(s)")
 
-    if st.button("Generate Image 🖼️", key="btn_gen_img"):
-     if not img_prompt.strip():
+if st.button("Generate Image 🖼️", key="btn_gen_img"):
+        if not img_prompt.strip():
             st.warning("Please enter a prompt!")
-     elif credits < image_cost:
+        elif credits < image_cost:
             st.error(f"❌ You need at least {image_cost} credit(s)!")
-     else:
-       with st.spinner("⏳ Generating image..."):
+        else:
+            with st.spinner("⏳ Generating image..."):
                 try:
                     output = replicate.run(
                         model_id,
-                        input={"prompt": img_prompt.strip()}
+                        input={"prompt": img_prompt.strip()},
                     )
                     image_url = output[0] if isinstance(output, list) else output
 
@@ -297,27 +297,30 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-import tempfile
-
-import tempfile
-
 # ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
 elif ai_mode == "🎥 Replicate Image-to-Video":
     st.title("🎥 Replicate Image-to-Video Generator")
     st.write("Generate cinematic videos using MiniMax AI")
 
-    video_duration = st.slider("Select Video Duration (Seconds):", min_value=5, max_value=10, value=5)
+    video_duration = st.slider(
+        "Select Video Duration (Seconds):", min_value=5, max_value=10, value=5
+    )
     required_credits = video_duration * 3  # 3 Credits per second
 
-    st.write(f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})")
+    st.write(
+        f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})"
+    )
 
     # Image Uploader
-    uploaded_image = st.file_uploader("Upload Source Image:", type=["jpg", "jpeg", "png"])
+    uploaded_image = st.file_uploader(
+        "Upload Source Image:", type=["jpg", "jpeg", "png"]
+    )
     if uploaded_image is not None:
         st.image(uploaded_image, caption="Uploaded Image", width=300)
 
     video_prompt = st.text_input(
-        "Enter video prompt/instructions:", placeholder="e.g., Cinematic camera movement, high quality..."
+        "Enter video prompt/instructions:",
+        placeholder="e.g., Cinematic camera movement, high quality...",
     )
 
     if st.button("Generate Video 🎬", key="btn_i2v"):
