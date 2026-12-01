@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio | Premium", page_icon="💎", layout="centered"
 )
 
-# Custom CSS for Dark Premium UI, Mobile Responsiveness & Top Scroll Button
+# Custom CSS for Dark Premium UI & Mobile Responsiveness (No Floating Buttons)
 st.markdown(
     """
     <style>
@@ -50,25 +50,6 @@ st.markdown(
             transform: translateY(-2px);
             box-shadow: 0 6px 16px rgba(59, 130, 246, 0.6);
         }
-        /* Floating Top Button Only */
-        .top-btn {
-            position: fixed;
-            bottom: 30px;
-            right: 30px;
-            background: #3b82f6;
-            color: white;
-            padding: 10px 15px;
-            border-radius: 50px;
-            text-decoration: none;
-            font-weight: bold;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-            z-index: 99999;
-            transition: background 0.3s;
-        }
-        .top-btn:hover {
-            background: #1d4ed8;
-            color: white;
-        }
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
@@ -80,12 +61,6 @@ st.markdown(
             }
         }
     </style>
-
-    <!-- Anchor for Top Scrolling -->
-    <div id="top-anchor"></div>
-
-    <!-- Floating Top Button -->
-    <a href="#top-anchor" class="top-btn">⬆️ Top</a>
 """,
     unsafe_allow_html=True,
 )
