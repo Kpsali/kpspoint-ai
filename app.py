@@ -371,11 +371,11 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
         "Select Video Model & Resolution:",
         (
             "⚡ Draft 720p (t2v_i2v_draft) - ₹13 / sec",
-            "🎬 Standard 720p (t2v_i2v) - ₹26 / sec",
-            "🔥 Cinematic 1080p (t2v_i2v) - ₹39 / sec",
-            "🌀 Video-to-Video Draft 720p (v2v_draft) - ₹24 / sec",
-            "🚀 Video-to-Video 720p (v2v) - ₹55 / sec",
-            "💎 Video-to-Video 1080p (v2v) - ₹75 / sec",
+            "🎬 Standard 720p (t2v_i2v) - ₹21 / sec",
+            "🔥 Cinematic 1080p (t2v_i2v) - ₹34 / sec",
+            "🌀 Video-to-Video Draft 720p (v2v_draft) - ₹15 / sec",
+            "🚀 Video-to-Video 720p (v2v) - ₹47 / sec",
+            "💎 Video-to-Video 1080p (v2v) - ₹62 / sec",
         ),
     )
 
@@ -387,12 +387,12 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
         value=5,
     )
 
-    # Extract pricing details based on selection
-    if "Draft 720p" in video_tier:
+    # Extract pricing details accurately based on selection
+    if "Draft 720p" in video_tier and "Video-to-Video" not in video_tier:
         model_variant = "t2v_i2v_draft"
         resolution = "720p"
-        price_per_sec = 8
-        replicate_model = "wavespeedai/wan-2.1-i2v-720p"  # Replace with actual model ID
+        price_per_sec = 13
+        replicate_model = "wavespeedai/wan-2.1-i2v-720p"
     elif "Standard 720p" in video_tier:
         model_variant = "t2v_i2v"
         resolution = "720p"
@@ -419,18 +419,16 @@ elif ai_mode == "🎥 Cinematic Video Studio (Wan / V2V)":
         price_per_sec = 62
         replicate_model = "wavespeedai/wan-2.1-v2v-1080p"
 
-    # Calculate total cost in INR and Credits (Assuming 1 Credit = ₹10 or adjust accordingly)
+    # Calculate total cost in INR and Credits (1 Credit = ₹10)
     total_inr = price_per_sec * video_duration
-    required_credits = round(
-        total_inr / 10, 1
-    )  # 1 Credit = ₹10 valuation for app system
+    required_credits = round(total_inr / 10, 1)
 
     st.markdown(f"""
         <div class='premium-card' style='padding: 15px;'>
-            <h4>📊 Pricing Breakdown:</h4>
+            <h4>📊 Cost Breakdown:</h4>
             <p><b>Model Variant:</b> <code>{model_variant}</code></p>
             <p><b>Target Resolution:</b> <code>{resolution}</code></p>
-            <p><b>Price per Second:</b> ₹{price_per_sec} (with profit)</p>
+            <p><b>Price per Second:</b> ₹{price_per_sec}</p>
             <p><b>Total Cost for {video_duration}s:</b> <b>₹{total_inr}</b> (~{required_credits} Credits)</p>
         </div>
     """, unsafe_allow_html=True)
