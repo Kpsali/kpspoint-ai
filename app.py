@@ -58,7 +58,7 @@ url: str = st.secrets["SUPABASE_URL"]
 key: str = st.secrets["SUPABASE_KEY"]
 supabase: Client = create_client(url, key)
 
-# --- FIXED SYSTEM INSTRUCTION ---
+# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
 SYSTEM_INSTRUCTION = """
 You are the AI assistant for KPSPOINT AI Studio. 
 Rules:
@@ -67,6 +67,7 @@ Rules:
 3. Be helpful, precise, and polite.
 """
 
+# Updated to gemini-3.5-flash-lite as discussed
 model = genai.GenerativeModel(
     model_name="gemini-3.5-flash-lite",
     system_instruction=SYSTEM_INSTRUCTION,
