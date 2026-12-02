@@ -16,6 +16,17 @@ st.set_page_config(
 # Custom CSS for Mobile Responsive & Fixed Chat Input Style
 st.markdown(
     """
+    import streamlit as st
+
+hide_streamlit_style = """
+<style>
+#MainMenu {visibility: hidden;}
+footer {visibility: hidden;}
+header {visibility: hidden;}
+</style>
+"""
+
+st.markdown(hide_streamlit_style, unsafe_allow_html=True)
     <style>
         .stApp {
             background-color: #0e1117;
