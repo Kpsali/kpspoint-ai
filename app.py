@@ -110,7 +110,6 @@ if "user_email" not in st.session_state:
 
 # --- Sidebar UI ---
   st.subheader("🔐 Login / Sign Up")
-
   # Form ഉപയോഗിച്ച് ഇമെയിൽ സേവ് ചെയ്യുന്നു
   with st.form("login_form"):
       email_input = st.text_input("Enter your email to start:", value=st.session_state.user_email)
