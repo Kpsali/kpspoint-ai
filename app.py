@@ -178,7 +178,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.subheader("💳 Recharge Credits (Cashfree)")
-    st.write("**Price:** ₹100 = 10 Credits")
+    st.write("**Price:** ₹1 = 10 Credits")
 
     if st.button("Pay ₹100 via Cashfree 🚀"):
       try:
