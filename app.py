@@ -143,20 +143,16 @@ with st.sidebar:
       try:
         app_id = st.secrets["CASHFREE_APP_ID"]
         secret_key = st.secrets["CASHFREE_SECRET_KEY"]
-        env = st.secrets["CASHFREE_ENV"]
 
-        url_cf = (
-            "https://sandbox.cashfree.com/pg/orders"
-            if env == "TEST"
-            else "https://api.cashfree.com/pg/orders"
-        )
+        # ലൈവ് മോഡിനുള്ള കാഷ്‌ഫ്രീ URL
+        url_cf = "https://api.cashfree.com/pg/orders"
 
         headers = {
             "accept": "application/json",
             "content-type": "application/json",
             "x-client-id": app_id,
             "x-client-secret": secret_key,
-            "x-api-version": "2022-09-01",
+            "x-api-version": "2023-08-01",
         }
 
         order_id = f"order_{int(time.time())}"
@@ -175,18 +171,26 @@ with st.sidebar:
 
         response = requests.post(url_cf, json=payload, headers=headers)
 
-        if response.status_code == 200:
+        if response.status_code == 200 or response.status_code == 201:
           res_data = response.json()
-          payment_link = res_data.get("payment_link")
-          st.success("Payment Link Generated!")
-          st.markdown(
-              f"👉 <a href='{payment_link}' target='_blank'"
-              " style='color: #4F8BF9; font-size: 18px; font-weight:"
-              " bold;'>Click here to Pay ₹100 🚀</a>",
-              unsafe_allow_html=True,
-          )
+
+          # ക്യാഷ്‌ഫ്രീ ലൈവ് റെസ്പോൺസിൽ നിന്ന് ലിങ്ക് എടുക്കുന്നു
+          payment_link = res_data.get("payment_link") or res_data.get("link_url")
+
+          if payment_link:
+            st.success("Payment Link Generated!")
+            st.markdown(
+                f"👉 <a href='{payment_link}' target='_blank'"
+                " style='color: #4F8BF9; font-size: 18px; font-weight:"
+                " bold;'>Click here to Pay ₹100 🚀</a>",
+                unsafe_allow_html=True,
+            )
+          else:
+            st.error("Payment link not found in response!")
+            st.json(res_data)
         else:
-          st.error(f"Error: {response.text}")
+          st.error(f"Cashfree Error ({response.status_code}): {response.text}")
+
       except Exception as e:
         st.error(f"Connection Error: {e}")
 
