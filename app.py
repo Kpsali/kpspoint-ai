@@ -6,6 +6,7 @@ import google.generativeai as genai
 from PIL import Image
 import qrcode
 from supabase import Client, create_client
+import tempfile
 
 # --- Page Configuration & Styling ---
 st.set_page_config(
@@ -277,7 +278,7 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
 
     st.write(f"💰 **Cost:** {image_cost} Credit(s)")
 
-if st.button("Generate Image 🖼️", key="btn_gen_img"):
+    if st.button("Generate Image 🖼️", key="btn_gen_img"):
         if not img_prompt.strip():
             st.warning("Please enter a prompt!")
         elif credits < image_cost:
@@ -333,12 +334,10 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
         else:
             with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
                 try:
-                    # അപ്‌ലോഡ് ചെയ്ത ഫയലിനെ ഒരു ടെംപററി ഫയലായി സേവ് ചെയ്യുന്നു
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp_file:
                         tmp_file.write(uploaded_image.getvalue())
                         tmp_file_path = tmp_file.name
 
-                    # ടെംപററി ഫയൽ തുറന്ന് ബൈനറി ആയി നൽകുന്നു
                     with open(tmp_file_path, "rb") as image_file:
                         inputs = {
                             "prompt": video_prompt.strip(),
@@ -346,13 +345,11 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
                             "prompt_optimizer": True
                         }
 
-                        # MiniMax Video Model ഉപയോഗിക്കുന്നു
                         output = replicate.run(
                             "minimax/video-01",
                             input=inputs
                         )
 
-                    # ഉപയോഗശേഷം ടെംപററി ഫയൽ ഡിലീറ്റ് ചെയ്യാം
                     os.unlink(tmp_file_path)
 
                     video_url = output[0] if isinstance(output, list) else output
