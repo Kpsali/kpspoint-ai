@@ -198,7 +198,7 @@ with st.sidebar:
         order_id = f"order_{int(time.time())}"
 
         # നിങ്ങളുടെ Streamlit ആപ്പിന്റെ യഥാർത്ഥ URL ഇവിടെ നൽകുക (ഉദാഹരണത്തിന്: https://kpspoint.streamlit.app)
-        app_url = "https://your-streamlit-app-url.streamlit.app"
+        app_url = "https://kpspoint-ai.streamlit.app"
 
         payload = {
             "order_id": order_id,
