@@ -71,7 +71,7 @@ Rules:
 """
 
 model = genai.GenerativeModel(
-    model_name="gemini-3.5-flash-lite", system_instruction=SYSTEM_INSTRUCTION
+    model_name="gemini-2.5-flash", system_instruction=SYSTEM_INSTRUCTION
 )
 
 
@@ -134,17 +134,18 @@ if "order_id" in query_params and "email" in query_params:
       order_data = response.json()
       if order_data.get("order_status") == "PAID":
         st.session_state.user_email = return_email
+        paid_amount = float(order_data.get("order_amount", 100))
+        added_credits = int(paid_amount / 10)  # ₹10 = 1 Credit
 
-        # ട്രാക്കിംഗിനായി ഈ ഓർഡർ ഇതിനകം പ്രോസസ്സ് ചെയ്തിട്ടുണ്ടോ എന്ന് പരിശോധിക്കാം
-        # തൽക്കാലം സുരക്ഷിതമായി 10 ക്രെഡിറ്റ് ആഡ് ചെയ്യുന്നു
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
-          new_credits = current_credits + 10
+          new_credits = current_credits + added_credits
           supabase.table("subscriptions").update({"credits": new_credits}).eq(
               "email", return_email
           ).execute()
           st.success(
-              "🎉 Payment Successful! 10 Credits added to your account."
+              f"🎉 Payment Successful! {added_credits} Credits added to your"
+              " account."
           )
           st.query_params.clear()
           st.rerun()
@@ -178,9 +179,19 @@ with st.sidebar:
 
     st.markdown("---")
     st.subheader("💳 Recharge Credits (Cashfree)")
-    st.write("**Price:** ₹100 = 10 Credits")
+    st.write("**Rate:** ₹10 = 1 Credit (Minimum ₹100)")
 
-    if st.button("Pay ₹100 via Cashfree 🚀"):
+    # Custom amount input for user
+    custom_amount = st.number_input(
+        "Enter amount in INR (Min ₹100):",
+        min_value=100.0,
+        step=10.0,
+        value=100.0,
+    )
+    calculated_credits = int(custom_amount / 10)
+    st.info(f"🎁 You will get: **{calculated_credits} Credits**")
+
+    if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
       try:
         app_id = st.secrets["CASHFREE_APP_ID"]
         secret_key = st.secrets["CASHFREE_SECRET_KEY"]
@@ -196,13 +207,11 @@ with st.sidebar:
         }
 
         order_id = f"order_{int(time.time())}"
-
-        # നിങ്ങളുടെ Streamlit ആപ്പിന്റെ യഥാർത്ഥ URL ഇവിടെ നൽകുക (ഉദാഹരണത്തിന്: https://kpspoint.streamlit.app)
         app_url = "https://kpspoint-ai.streamlit.app"
 
         payload = {
             "order_id": order_id,
-            "order_amount": 100.0,
+            "order_amount": float(custom_amount),
             "order_currency": "INR",
             "customer_details": {
                 "customer_id": f"cust_{int(time.time())}",
@@ -232,8 +241,8 @@ with st.sidebar:
             st.success("Payment Link Generated!")
             st.markdown(
                 f"👉 <a href='{payment_link}' target='_blank'"
-                " style='color: #4F8BF9; font-size: 18px; font-weight:"
-                " bold;'>Click here to Pay ₹100 🚀</a>",
+                f" style='color: #4F8BF9; font-size: 18px; font-weight:"
+                f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
                 unsafe_allow_html=True,
             )
           else:
