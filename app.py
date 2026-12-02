@@ -174,8 +174,14 @@ with st.sidebar:
         if response.status_code == 200 or response.status_code == 201:
           res_data = response.json()
 
-          # ക്യാഷ്‌ഫ്രീ ലൈവ് റെസ്പോൺസിൽ നിന്ന് ലിങ്ക് എടുക്കുന്നു
+          # ക്യാഷ്‌ഫ്രീ റെസ്പോൺസിൽ നിന്ന് ലിങ്ക് എടുക്കുന്നു
           payment_link = res_data.get("payment_link") or res_data.get("link_url")
+
+          # ലിങ്ക് ഇല്ലെങ്കിൽ payment_session_id ഉപയോഗിച്ച് ലിങ്ക് നിർമ്മിക്കുന്നു
+          if not payment_link:
+            session_id = res_data.get("payment_session_id")
+            if session_id:
+              payment_link = f"https://payments.cashfree.com/order/#{session_id}"
 
           if payment_link:
             st.success("Payment Link Generated!")
@@ -186,7 +192,7 @@ with st.sidebar:
                 unsafe_allow_html=True,
             )
           else:
-            st.error("Payment link not found in response!")
+            st.error("Payment link could not be generated!")
             st.json(res_data)
         else:
           st.error(f"Cashfree Error ({response.status_code}): {response.text}")
