@@ -178,7 +178,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.subheader("💳 Recharge Credits (Cashfree)")
-    st.write("**Price:** ₹1 = 10 Credits")
+    st.write("**Price:** ₹100 = 10 Credits")
 
     if st.button("Pay ₹100 via Cashfree 🚀"):
       try:
@@ -202,7 +202,7 @@ with st.sidebar:
 
         payload = {
             "order_id": order_id,
-            "order_amount": 1.0,
+            "order_amount": 100.0,
             "order_currency": "INR",
             "customer_details": {
                 "customer_id": f"cust_{int(time.time())}",
