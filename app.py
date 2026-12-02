@@ -109,25 +109,28 @@ if "user_email" not in st.session_state:
   st.session_state.user_email = ""
 
 # --- Sidebar UI ---
-with st.sidebar:
-  st.image(
-      "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
-      width=200,
-  )
-  st.title("KPSPOINT AI")
-  st.markdown("---")
-
   st.subheader("🔐 Login / Sign Up")
-  user_email = st.text_input(
-      "Enter your email to start:", value=st.session_state.user_email
-  )
 
-  if user_email:
-    st.session_state.user_email = user_email
+  # Form ഉപയോഗിച്ച് ഇമെയിൽ സേവ് ചെയ്യുന്നു
+  with st.form("login_form"):
+      email_input = st.text_input("Enter your email to start:", value=st.session_state.user_email)
+      login_submitted = st.form_submit_button("Login 🚀")
+
+      if login_submitted:
+          if email_input:
+              st.session_state.user_email = email_input
+              st.rerun()
+          else:
+              st.warning("Please enter a valid email!")
+
+  # ലോഗിൻ ചെയ്തു കഴിഞ്ഞാൽ വിവരങ്ങൾ കാണിക്കാൻ
+  if st.session_state.user_email:
+    user_email = st.session_state.user_email
     credits = get_user_credits(user_email)
     st.success(f"Logged in: {user_email}")
     st.metric("💰 Your Credits", credits)
 
+    # ബാക്കി ക്യാഷ്‌ഫ്രീ പേയ്‌മെന്റ് കോഡ് ഇവിടെ വരും...
     st.markdown("---")
     st.subheader("💳 Recharge Credits (Cashfree)")
     st.write("**Price:** ₹100 = 10 Credits")
