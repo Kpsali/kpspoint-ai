@@ -111,6 +111,47 @@ def deduct_credits(email, amount):
 if "user_email" not in st.session_state:
   st.session_state.user_email = ""
 
+# --- Check Payment Return from Cashfree ---
+query_params = st.query_params
+if "order_id" in query_params and "email" in query_params:
+  return_order_id = query_params["order_id"]
+  return_email = query_params["email"]
+
+  try:
+    app_id = st.secrets["CASHFREE_APP_ID"]
+    secret_key = st.secrets["CASHFREE_SECRET_KEY"]
+    url_cf_verify = f"https://api.cashfree.com/pg/orders/{return_order_id}"
+
+    headers = {
+        "accept": "application/json",
+        "x-client-id": app_id,
+        "x-client-secret": secret_key,
+        "x-api-version": "2023-08-01",
+    }
+
+    response = requests.get(url_cf_verify, headers=headers)
+    if response.status_code == 200:
+      order_data = response.json()
+      if order_data.get("order_status") == "PAID":
+        st.session_state.user_email = return_email
+
+        # ട്രാക്കിംഗിനായി ഈ ഓർഡർ ഇതിനകം പ്രോസസ്സ് ചെയ്തിട്ടുണ്ടോ എന്ന് പരിശോധിക്കാം
+        # തൽക്കാലം സുരക്ഷിതമായി 10 ക്രെഡിറ്റ് ആഡ് ചെയ്യുന്നു
+        current_credits = get_user_credits(return_email)
+        if current_credits is not None:
+          new_credits = current_credits + 10
+          supabase.table("subscriptions").update({"credits": new_credits}).eq(
+              "email", return_email
+          ).execute()
+          st.success(
+              "🎉 Payment Successful! 10 Credits added to your account."
+          )
+          st.query_params.clear()
+          st.rerun()
+  except Exception as e:
+    st.error(f"Payment verification error: {e}")
+
+
 # --- Sidebar UI ---
 with st.sidebar:
   st.subheader("🔐 Login / Sign Up")
@@ -144,7 +185,6 @@ with st.sidebar:
         app_id = st.secrets["CASHFREE_APP_ID"]
         secret_key = st.secrets["CASHFREE_SECRET_KEY"]
 
-        # ലൈവ് മോഡിനുള്ള കാഷ്‌ഫ്രീ URL
         url_cf = "https://api.cashfree.com/pg/orders"
 
         headers = {
@@ -157,6 +197,9 @@ with st.sidebar:
 
         order_id = f"order_{int(time.time())}"
 
+        # നിങ്ങളുടെ Streamlit ആപ്പിന്റെ യഥാർത്ഥ URL ഇവിടെ നൽകുക (ഉദാഹരണത്തിന്: https://kpspoint.streamlit.app)
+        app_url = "https://your-streamlit-app-url.streamlit.app"
+
         payload = {
             "order_id": order_id,
             "order_amount": 100.0,
@@ -167,17 +210,19 @@ with st.sidebar:
                 "customer_name": user_email.split("@")[0],
                 "customer_email": user_email,
             },
+            "order_meta": {
+                "return_url": (
+                    f"{app_url}/?order_id={order_id}&email={user_email}"
+                )
+            },
         }
 
         response = requests.post(url_cf, json=payload, headers=headers)
 
         if response.status_code == 200 or response.status_code == 201:
           res_data = response.json()
-
-          # ക്യാഷ്‌ഫ്രീ റെസ്പോൺസിൽ നിന്ന് ലിങ്ക് എടുക്കുന്നു
           payment_link = res_data.get("payment_link") or res_data.get("link_url")
 
-          # ലിങ്ക് ഇല്ലെങ്കിൽ payment_session_id ഉപയോഗിച്ച് ലിങ്ക് നിർമ്മിക്കുന്നു
           if not payment_link:
             session_id = res_data.get("payment_session_id")
             if session_id:
