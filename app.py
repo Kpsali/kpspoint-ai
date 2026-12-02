@@ -1,6 +1,7 @@
 import io
 import os
 import tempfile
+import time
 import google.generativeai as genai
 from PIL import Image
 import qrcode
@@ -92,11 +93,13 @@ def get_user_credits(email):
       return 10
   except Exception as e:
     st.error(f"Database Error: {e}")
-    return 0
+    return None
 
 
 def deduct_credits(email, amount):
   current_credits = get_user_credits(email)
+  if current_credits is None:
+    return 0
   new_credits = current_credits - amount
   supabase.table("subscriptions").update({"credits": new_credits}).eq(
       "email", email
@@ -109,32 +112,33 @@ if "user_email" not in st.session_state:
   st.session_state.user_email = ""
 
 # --- Sidebar UI ---
+with st.sidebar:
   st.subheader("🔐 Login / Sign Up")
-  # Form ഉപയോഗിച്ച് ഇമെയിൽ സേവ് ചെയ്യുന്നു
   with st.form("login_form"):
-      email_input = st.text_input("Enter your email to start:", value=st.session_state.user_email)
-      login_submitted = st.form_submit_button("Login 🚀")
+    email_input = st.text_input(
+        "Enter your email to start:", value=st.session_state.user_email
+    )
+    login_submitted = st.form_submit_button("Login 🚀")
 
-      if login_submitted:
-          if email_input:
-              st.session_state.user_email = email_input
-              st.rerun()
-          else:
-              st.warning("Please enter a valid email!")
+    if login_submitted:
+      cleaned_email = email_input.strip().lower()
+      if cleaned_email and "@" in cleaned_email:
+        st.session_state.user_email = cleaned_email
+        st.rerun()
+      else:
+        st.warning("Please enter a valid email!")
 
-  # ലോഗിൻ ചെയ്തു കഴിഞ്ഞാൽ വിവരങ്ങൾ കാണിക്കാൻ
   if st.session_state.user_email:
     user_email = st.session_state.user_email
     credits = get_user_credits(user_email)
     st.success(f"Logged in: {user_email}")
-    st.metric("💰 Your Credits", credits)
+    if credits is not None:
+      st.metric("💰 Your Credits", credits)
 
-    # ബാക്കി ക്യാഷ്‌ഫ്രീ പേയ്‌മെന്റ് കോഡ് ഇവിടെ വരും...
     st.markdown("---")
     st.subheader("💳 Recharge Credits (Cashfree)")
     st.write("**Price:** ₹100 = 10 Credits")
 
-    # Cashfree Payment Integration in Sidebar
     if st.button("Pay ₹100 via Cashfree 🚀"):
       try:
         app_id = st.secrets["CASHFREE_APP_ID"]
@@ -154,8 +158,6 @@ if "user_email" not in st.session_state:
             "x-client-secret": secret_key,
             "x-api-version": "2022-09-01",
         }
-
-        import time
 
         order_id = f"order_{int(time.time())}"
 
@@ -209,6 +211,9 @@ if not current_user:
   st.stop()
 
 credits = get_user_credits(current_user)
+if credits is None:
+  st.stop()
+
 if credits <= 0:
   st.error(
       "❌ You have 0 credits left! Please recharge from the sidebar to"
@@ -247,7 +252,6 @@ if ai_mode == "💬 AI Chat & Voice":
       else:
         st.markdown(message["content"])
 
-  # Voice Input Feature
   st.markdown("### 🎙️ Voice Input")
   audio_value = st.audio_input("Record your voice prompt:")
 
@@ -367,13 +371,12 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
   video_duration = st.slider(
       "Select Video Duration (Seconds):", min_value=5, max_value=10, value=5
   )
-  required_credits = video_duration * 3  # 3 Credits per second
+  required_credits = video_duration * 3
 
   st.write(
       f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})"
   )
 
-  # Image Uploader
   uploaded_image = st.file_uploader(
       "Upload Source Image:", type=["jpg", "jpeg", "png"]
   )
