@@ -15,16 +15,22 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive & Fixed Chat Input Style
+# Custom CSS to hide Streamlit header, icon, and footer
 st.markdown(
     """
     <style>
+        /* സ്റ്റ്രീംലിറ്റിന്റെ ഹെഡറും ഡിഫോൾട്ട് ഐക്കണുകളും ഹൈഡ് ചെയ്യാൻ */
+        header[data-testid="stHeader"] {
+            display: none !important;
+        }
+
+        /* ഫൂട്ടറിലെ 'Made with Streamlit' ഒഴിവാക്കാൻ */
+        #MainMenu {visibility: hidden;}
+        footer {visibility: hidden;}
+
         .stApp {
             background-color: #0e1117;
             color: #ffffff;
-        }
-        header[data-testid="stHeader"] {
-            background: transparent !important;
         }
         .card {
             background: #1e212b;
