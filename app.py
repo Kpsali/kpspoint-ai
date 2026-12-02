@@ -437,7 +437,8 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
               model_id,
               input={"prompt": img_prompt.strip()},
           )
-          image_url = output[0] if isinstance(output, list) else output
+          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
+          image_url = str(output[0]) if isinstance(output, list) else str(output)
 
           st.image(image_url, caption="Generated Image")
           deduct_credits(current_user, image_cost)
@@ -497,7 +498,8 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
 
           os.unlink(tmp_file_path)
 
-          video_url = output[0] if isinstance(output, list) else output
+          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
+          video_url = str(output[0]) if isinstance(output, list) else str(output)
 
           st.video(video_url)
           deduct_credits(current_user, required_credits)
