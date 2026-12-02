@@ -202,7 +202,7 @@ with st.sidebar:
 
         payload = {
             "order_id": order_id,
-            "order_amount": 100.0,
+            "order_amount": 1.0,
             "order_currency": "INR",
             "customer_details": {
                 "customer_id": f"cust_{int(time.time())}",
