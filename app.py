@@ -104,6 +104,10 @@ def deduct_credits(email, amount):
   return new_credits
 
 
+# --- Session State for Email ---
+if "user_email" not in st.session_state:
+  st.session_state.user_email = ""
+
 # --- Sidebar UI ---
 with st.sidebar:
   st.image(
@@ -114,9 +118,12 @@ with st.sidebar:
   st.markdown("---")
 
   st.subheader("🔐 Login / Sign Up")
-  user_email = st.text_input("Enter your email to start:")
+  user_email = st.text_input(
+      "Enter your email to start:", value=st.session_state.user_email
+  )
 
   if user_email:
+    st.session_state.user_email = user_email
     credits = get_user_credits(user_email)
     st.success(f"Logged in: {user_email}")
     st.metric("💰 Your Credits", credits)
@@ -169,8 +176,9 @@ with st.sidebar:
           payment_link = res_data.get("payment_link")
           st.success("Payment Link Generated!")
           st.markdown(
-              f"👉 [Click here to Pay]"
-              f"({payment_link})",
+              f"👉 <a href='{payment_link}' target='_blank'"
+              " style='color: #4F8BF9; font-size: 18px; font-weight:"
+              " bold;'>Click here to Pay ₹100 🚀</a>",
               unsafe_allow_html=True,
           )
         else:
@@ -183,7 +191,9 @@ with st.sidebar:
     st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
 
 # --- Main App UI ---
-if not user_email:
+current_user = st.session_state.user_email
+
+if not current_user:
   st.markdown(
       "<h1 style='text-align: center; color: #4F8BF9;'>🚀 Welcome to KPSPOINT"
       " AI Studio</h1>",
@@ -196,7 +206,7 @@ if not user_email:
   )
   st.stop()
 
-credits = get_user_credits(user_email)
+credits = get_user_credits(current_user)
 if credits <= 0:
   st.error(
       "❌ You have 0 credits left! Please recharge from the sidebar to"
@@ -268,7 +278,7 @@ if ai_mode == "💬 AI Chat & Voice":
                   "content": response.text,
                   "is_audio": False,
               })
-              deduct_credits(user_email, 0.1)
+              deduct_credits(current_user, 0.1)
             except Exception as e:
               st.error(f"Error processing audio: {e}")
 
@@ -293,7 +303,7 @@ if ai_mode == "💬 AI Chat & Voice":
                 "content": response.text,
                 "is_audio": False,
             })
-            deduct_credits(user_email, 0.1)
+            deduct_credits(current_user, 0.1)
           except Exception as e:
             st.error(f"Error: {e}")
 
@@ -342,7 +352,7 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
           image_url = output[0] if isinstance(output, list) else output
 
           st.image(image_url, caption="Generated Image")
-          deduct_credits(user_email, image_cost)
+          deduct_credits(current_user, image_cost)
           st.success(f"✅ Image generated & {image_cost} credit(s) deducted!")
         except Exception as e:
           st.error(f"Error: {e}")
@@ -403,7 +413,7 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
           video_url = output[0] if isinstance(output, list) else output
 
           st.video(video_url)
-          deduct_credits(user_email, required_credits)
+          deduct_credits(current_user, required_credits)
           st.success(
               f"✅ Video generated & {required_credits} credits deducted!"
           )
