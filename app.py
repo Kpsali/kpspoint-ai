@@ -1,12 +1,13 @@
-import streamlit as st
-import replicate
 import io
 import os
+import tempfile
 import google.generativeai as genai
 from PIL import Image
 import qrcode
+import replicate
+import requests
+import streamlit as st
 from supabase import Client, create_client
-import tempfile
 
 # --- Page Configuration & Styling ---
 st.set_page_config(
@@ -69,106 +70,139 @@ Rules:
 """
 
 model = genai.GenerativeModel(
-    model_name="gemini-3.5-flash-lite",
-    system_instruction=SYSTEM_INSTRUCTION,
+    model_name="gemini-3.5-flash-lite", system_instruction=SYSTEM_INSTRUCTION
 )
 
-# --- Helper Functions ---
-def generate_upi_qr():
-    upi_id = "shoukathali.kalathingalpalliyali@federal"
-    payee_name = "KPSPOINT"
-    amount = "100"
-    note = "10 Credits"
-    upi_link = f"upi://pay?pa={upi_id}&pn={payee_name}&am={amount}&cu=INR&tn={note}"
-    qr = qrcode.QRCode(version=1, box_size=10, border=2)
-    qr.add_data(upi_link)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    buffer = io.BytesIO()
-    img.save(buffer, format="PNG")
-    buffer.seek(0)
-    return buffer
 
+# --- Helper Functions ---
 def get_user_credits(email):
-    try:
-        response = (
-            supabase.table("subscriptions")
-            .select("credits")
-            .eq("email", email)
-            .execute()
-        )
-        if response.data:
-            return response.data[0]["credits"]
-        else:
-            supabase.table("subscriptions").insert(
-                {"email": email, "credits": 10}
-            ).execute()
-            return 10
-    except Exception as e:
-        st.error(f"Database Error: {e}")
-        return 0
+  try:
+    response = (
+        supabase.table("subscriptions")
+        .select("credits")
+        .eq("email", email)
+        .execute()
+    )
+    if response.data:
+      return response.data[0]["credits"]
+    else:
+      supabase.table("subscriptions").insert(
+          {"email": email, "credits": 10}
+      ).execute()
+      return 10
+  except Exception as e:
+    st.error(f"Database Error: {e}")
+    return 0
+
 
 def deduct_credits(email, amount):
-    current_credits = get_user_credits(email)
-    new_credits = current_credits - amount
-    supabase.table("subscriptions").update({"credits": new_credits}).eq(
-        "email", email
-    ).execute()
-    return new_credits
+  current_credits = get_user_credits(email)
+  new_credits = current_credits - amount
+  supabase.table("subscriptions").update({"credits": new_credits}).eq(
+      "email", email
+  ).execute()
+  return new_credits
+
 
 # --- Sidebar UI ---
 with st.sidebar:
-    st.image(
-        "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
-        width=200,
-    )
-    st.title("KPSPOINT AI")
+  st.image(
+      "https://kpspoint.com/cdn/shop/files/kpspoint.kpkpkp.png?v=1785303809&width=500",
+      width=200,
+  )
+  st.title("KPSPOINT AI")
+  st.markdown("---")
+
+  st.subheader("🔐 Login / Sign Up")
+  user_email = st.text_input("Enter your email to start:")
+
+  if user_email:
+    credits = get_user_credits(user_email)
+    st.success(f"Logged in: {user_email}")
+    st.metric("💰 Your Credits", credits)
+
     st.markdown("---")
+    st.subheader("💳 Recharge Credits (Cashfree)")
+    st.write("**Price:** ₹100 = 10 Credits")
 
-    st.subheader("🔐 Login / Sign Up")
-    user_email = st.text_input("Enter your email to start:")
+    # Cashfree Payment Integration in Sidebar
+    if st.button("Pay ₹100 via Cashfree 🚀"):
+      try:
+        app_id = st.secrets["CASHFREE_APP_ID"]
+        secret_key = st.secrets["CASHFREE_SECRET_KEY"]
+        env = st.secrets["CASHFREE_ENV"]
 
-    if user_email:
-        credits = get_user_credits(user_email)
-        st.success(f"Logged in: {user_email}")
-        st.metric("💰 Your Credits", credits)
+        url_cf = (
+            "https://sandbox.cashfree.com/pg/orders"
+            if env == "TEST"
+            else "https://api.cashfree.com/pg/orders"
+        )
 
-        st.markdown("---")
-        st.subheader("💳 Recharge Credits")
-        st.write("**Price:** ₹100 = 10 Credits")
+        headers = {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "x-client-id": app_id,
+            "x-client-secret": secret_key,
+            "x-api-version": "2022-09-01",
+        }
 
-        st.markdown("#### 📱 UPI Scan & Pay")
-        qr_buffer = generate_upi_qr()
-        st.image(qr_buffer, width=180)
-        st.code("shoukathali.kalathingalpalliyali@federal", language=None)
+        import time
 
-        st.markdown("---")
-        st.markdown("#### 🌍 International Users")
-        st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
+        order_id = f"order_{int(time.time())}"
 
-        st.markdown("---")
-        st.write("📸 **After payment**, send screenshot to:")
-        st.write("**WhatsApp:** +91 88487 03120")
-        st.write("⚡ Added within 5 minutes!")
+        payload = {
+            "order_id": order_id,
+            "order_amount": 100.0,
+            "order_currency": "INR",
+            "customer_details": {
+                "customer_id": f"cust_{int(time.time())}",
+                "customer_phone": "9999999999",
+                "customer_name": user_email.split("@")[0],
+                "customer_email": user_email,
+            },
+        }
+
+        response = requests.post(url_cf, json=payload, headers=headers)
+
+        if response.status_code == 200:
+          res_data = response.json()
+          payment_link = res_data.get("payment_link")
+          st.success("Payment Link Generated!")
+          st.markdown(
+              f"👉 [Click here to Pay]"
+              f"({payment_link})",
+              unsafe_allow_html=True,
+          )
+        else:
+          st.error(f"Error: {response.text}")
+      except Exception as e:
+        st.error(f"Connection Error: {e}")
+
+    st.markdown("---")
+    st.markdown("#### 🌍 International Users")
+    st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
 
 # --- Main App UI ---
 if not user_email:
-    st.markdown(
-        "<h1 style='text-align: center; color: #4F8BF9;'>🚀 Welcome to KPSPOINT AI Studio</h1>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        "<h3 style='text-align: center; color: gray;'>Please enter your email in the sidebar to start.</h3>",
-        unsafe_allow_html=True,
-    )
-    st.stop()
+  st.markdown(
+      "<h1 style='text-align: center; color: #4F8BF9;'>🚀 Welcome to KPSPOINT"
+      " AI Studio</h1>",
+      unsafe_allow_html=True,
+  )
+  st.markdown(
+      "<h3 style='text-align: center; color: gray;'>Please enter your email"
+      " in the sidebar to start.</h3>",
+      unsafe_allow_html=True,
+  )
+  st.stop()
 
 credits = get_user_credits(user_email)
 if credits <= 0:
-    st.error(
-        "❌ You have 0 credits left! Please recharge from the sidebar to continue."
-    )
-    st.stop()
+  st.error(
+      "❌ You have 0 credits left! Please recharge from the sidebar to"
+      " continue."
+  )
+  st.stop()
 
 # --- Mode Selection ---
 ai_mode = st.radio(
@@ -185,177 +219,193 @@ st.markdown("---")
 
 # ==================== 1. AI CHAT & VOICE ====================
 if ai_mode == "💬 AI Chat & Voice":
-    st.title("🤖 AI Assistant & Voice Chat")
-    st.info("ℹ️ Note: 1 Credit will be deducted for every 10 chats.")
+  st.title("🤖 AI Assistant & Voice Chat")
+  st.info("ℹ️ Note: 1 Credit will be deducted for every 10 chats.")
 
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
+  if "messages" not in st.session_state:
+    st.session_state.messages = []
 
-    if "chat_session" not in st.session_state:
-        st.session_state.chat_session = model.start_chat(history=[])
+  if "chat_session" not in st.session_state:
+    st.session_state.chat_session = model.start_chat(history=[])
 
-    for message in st.session_state.messages:
-        with st.chat_message(message["role"]):
-            if message["role"] == "user" and message.get("is_audio"):
-                st.audio(message["content"])
-            else:
-                st.markdown(message["content"])
+  for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+      if message["role"] == "user" and message.get("is_audio"):
+        st.audio(message["content"])
+      else:
+        st.markdown(message["content"])
 
-    # Voice Input Feature
-    st.markdown("### 🎙️ Voice Input")
-    audio_value = st.audio_input("Record your voice prompt:")
+  # Voice Input Feature
+  st.markdown("### 🎙️ Voice Input")
+  audio_value = st.audio_input("Record your voice prompt:")
 
-    if audio_value is not None:
-        if st.button("🚀 Send Voice Query"):
-            if credits < 0.1:
-                st.error("❌ Not enough credits for chat!")
-            else:
-                audio_bytes = audio_value.getvalue()
+  if audio_value is not None:
+    if st.button("🚀 Send Voice Query"):
+      if credits < 0.1:
+        st.error("❌ Not enough credits for chat!")
+      else:
+        audio_bytes = audio_value.getvalue()
 
-                st.session_state.messages.append({"role": "user", "content": audio_bytes, "is_audio": True})
-                with st.chat_message("user"):
-                    st.audio(audio_bytes)
+        st.session_state.messages.append(
+            {"role": "user", "content": audio_bytes, "is_audio": True}
+        )
+        with st.chat_message("user"):
+          st.audio(audio_bytes)
 
-                with st.chat_message("assistant"):
-                    with st.spinner("⏳ AI is listening and thinking..."):
-                        try:
-                            response = model.generate_content([
-                                {"mime_type": "audio/wav", "data": audio_bytes},
-                                "Listen to this audio query and answer accordingly in Pure Malayalam script.",
-                            ])
-                            st.markdown(response.text)
-                            st.session_state.messages.append(
-                                {"role": "assistant", "content": response.text, "is_audio": False}
-                            )
-                            deduct_credits(user_email, 0.1)
-                        except Exception as e:
-                            st.error(f"Error processing audio: {e}")
+        with st.chat_message("assistant"):
+          with st.spinner("⏳ AI is listening and thinking..."):
+            try:
+              response = model.generate_content([
+                  {"mime_type": "audio/wav", "data": audio_bytes},
+                  (
+                      "Listen to this audio query and answer accordingly in Pure"
+                      " Malayalam script."
+                  ),
+              ])
+              st.markdown(response.text)
+              st.session_state.messages.append({
+                  "role": "assistant",
+                  "content": response.text,
+                  "is_audio": False,
+              })
+              deduct_credits(user_email, 0.1)
+            except Exception as e:
+              st.error(f"Error processing audio: {e}")
 
-    prompt = st.chat_input("Ask AI anything...")
-    if prompt:
-        if credits < 0.1:
-            st.error("❌ Not enough credits for chat!")
-        else:
-            st.session_state.messages.append({"role": "user", "content": prompt, "is_audio": False})
-            with st.chat_message("user"):
-                st.markdown(prompt)
+  prompt = st.chat_input("Ask AI anything...")
+  if prompt:
+    if credits < 0.1:
+      st.error("❌ Not enough credits for chat!")
+    else:
+      st.session_state.messages.append(
+          {"role": "user", "content": prompt, "is_audio": False}
+      )
+      with st.chat_message("user"):
+        st.markdown(prompt)
 
-            with st.chat_message("assistant"):
-                with st.spinner("⏳ AI is thinking..."):
-                    try:
-                        response = st.session_state.chat_session.send_message(prompt)
-                        st.markdown(response.text)
-                        st.session_state.messages.append(
-                            {"role": "assistant", "content": response.text, "is_audio": False}
-                        )
-                        deduct_credits(user_email, 0.1)
-                    except Exception as e:
-                        st.error(f"Error: {e}")
+      with st.chat_message("assistant"):
+        with st.spinner("⏳ AI is thinking..."):
+          try:
+            response = st.session_state.chat_session.send_message(prompt)
+            st.markdown(response.text)
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": response.text,
+                "is_audio": False,
+            })
+            deduct_credits(user_email, 0.1)
+          except Exception as e:
+            st.error(f"Error: {e}")
 
 # ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
 elif ai_mode == "🎨 Replicate Text-to-Image":
-    st.title("🎨 Replicate Text-to-Image Generator")
-    st.write("Generate high-quality images using advanced models")
+  st.title("🎨 Replicate Text-to-Image Generator")
+  st.write("Generate high-quality images using advanced models")
 
-    image_model_choice = st.selectbox(
-        "Select Image Model & Quality:",
-        ("⚡ FLUX Schnell (1 Credit - ₹10)", "🔥 FLUX 1.1 Pro (1 Credit - ₹10)", "🎨 Ideogram v3 Quality (2 Credits - ₹20)")
-    )
+  image_model_choice = st.selectbox(
+      "Select Image Model & Quality:",
+      (
+          "⚡ FLUX Schnell (1 Credit - ₹10)",
+          "🔥 FLUX 1.1 Pro (1 Credit - ₹10)",
+          "🎨 Ideogram v3 Quality (2 Credits - ₹20)",
+      ),
+  )
 
-    img_prompt = st.text_input(
-        "Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city"
-    )
+  img_prompt = st.text_input(
+      "Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city"
+  )
 
-    if "Schnell" in image_model_choice:
-        model_id = "black-forest-labs/flux-schnell"
-        image_cost = 1
-    elif "Pro" in image_model_choice:
-        model_id = "black-forest-labs/flux-1.1-pro"
-        image_cost = 1
+  if "Schnell" in image_model_choice:
+    model_id = "black-forest-labs/flux-schnell"
+    image_cost = 1
+  elif "Pro" in image_model_choice:
+    model_id = "black-forest-labs/flux-1.1-pro"
+    image_cost = 1
+  else:
+    model_id = "ideogram-ai/ideogram-v3-quality"
+    image_cost = 2
+
+  st.write(f"💰 **Cost:** {image_cost} Credit(s)")
+
+  if st.button("Generate Image 🖼️", key="btn_gen_img"):
+    if not img_prompt.strip():
+      st.warning("Please enter a prompt!")
+    elif credits < image_cost:
+      st.error(f"❌ You need at least {image_cost} credit(s)!")
     else:
-        model_id = "ideogram-ai/ideogram-v3-quality"
-        image_cost = 2
+      with st.spinner("⏳ Generating image..."):
+        try:
+          output = replicate.run(
+              model_id,
+              input={"prompt": img_prompt.strip()},
+          )
+          image_url = output[0] if isinstance(output, list) else output
 
-    st.write(f"💰 **Cost:** {image_cost} Credit(s)")
-
-    if st.button("Generate Image 🖼️", key="btn_gen_img"):
-        if not img_prompt.strip():
-            st.warning("Please enter a prompt!")
-        elif credits < image_cost:
-            st.error(f"❌ You need at least {image_cost} credit(s)!")
-        else:
-            with st.spinner("⏳ Generating image..."):
-                try:
-                    output = replicate.run(
-                        model_id,
-                        input={"prompt": img_prompt.strip()},
-                    )
-                    image_url = output[0] if isinstance(output, list) else output
-
-                    st.image(image_url, caption="Generated Image")
-                    deduct_credits(user_email, image_cost)
-                    st.success(f"✅ Image generated & {image_cost} credit(s) deducted!")
-                except Exception as e:
-                    st.error(f"Error: {e}")
+          st.image(image_url, caption="Generated Image")
+          deduct_credits(user_email, image_cost)
+          st.success(f"✅ Image generated & {image_cost} credit(s) deducted!")
+        except Exception as e:
+          st.error(f"Error: {e}")
 
 # ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
 elif ai_mode == "🎥 Replicate Image-to-Video":
-    st.title("🎥 Replicate Image-to-Video Generator")
-    st.write("Generate cinematic videos using MiniMax AI")
+  st.title("🎥 Replicate Image-to-Video Generator")
+  st.write("Generate cinematic videos using MiniMax AI")
 
-    video_duration = st.slider(
-        "Select Video Duration (Seconds):", min_value=5, max_value=10, value=5
-    )
-    required_credits = video_duration * 3  # 3 Credits per second
+  video_duration = st.slider(
+      "Select Video Duration (Seconds):", min_value=5, max_value=10, value=5
+  )
+  required_credits = video_duration * 3  # 3 Credits per second
 
-    st.write(
-        f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})"
-    )
+  st.write(
+      f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})"
+  )
 
-    # Image Uploader
-    uploaded_image = st.file_uploader(
-        "Upload Source Image:", type=["jpg", "jpeg", "png"]
-    )
-    if uploaded_image is not None:
-        st.image(uploaded_image, caption="Uploaded Image", width=300)
+  # Image Uploader
+  uploaded_image = st.file_uploader(
+      "Upload Source Image:", type=["jpg", "jpeg", "png"]
+  )
+  if uploaded_image is not None:
+    st.image(uploaded_image, caption="Uploaded Image", width=300)
 
-    video_prompt = st.text_input(
-        "Enter video prompt/instructions:",
-        placeholder="e.g., Cinematic camera movement, high quality...",
-    )
+  video_prompt = st.text_input(
+      "Enter video prompt/instructions:",
+      placeholder="e.g., Cinematic camera movement, high quality...",
+  )
 
-    if st.button("Generate Video 🎬", key="btn_i2v"):
-        if uploaded_image is None:
-            st.warning("Please upload an image first!")
-        elif not video_prompt.strip():
-            st.warning("Please enter a prompt!")
-        elif credits < required_credits:
-            st.error(f"❌ You need at least {required_credits} credits!")
-        else:
-            with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
-                try:
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp_file:
-                        tmp_file.write(uploaded_image.getvalue())
-                        tmp_file_path = tmp_file.name
+  if st.button("Generate Video 🎬", key="btn_i2v"):
+    if uploaded_image is None:
+      st.warning("Please upload an image first!")
+    elif not video_prompt.strip():
+      st.warning("Please enter a prompt!")
+    elif credits < required_credits:
+      st.error(f"❌ You need at least {required_credits} credits!")
+    else:
+      with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
+        try:
+          with tempfile.NamedTemporaryFile(
+              delete=False, suffix=".jpg"
+          ) as tmp_file:
+            tmp_file.write(uploaded_image.getvalue())
+            tmp_file_path = tmp_file.name
 
-                    with open(tmp_file_path, "rb") as image_file:
-                        inputs = {
-                            "prompt": video_prompt.strip(),
-                            "first_frame_image": image_file,
-                            "prompt_optimizer": True
-                        }
+          with open(tmp_file_path, "rb") as image_file:
+            inputs = {
+                "prompt": video_prompt.strip(),
+                "first_frame_image": image_file,
+                "prompt_optimizer": True,
+            }
 
-                        output = replicate.run(
-                            "minimax/video-01",
-                            input=inputs
-                        )
+            output = replicate.run("minimax/video-01", input=inputs)
 
-                    os.unlink(tmp_file_path)
+          os.unlink(tmp_file_path)
 
-                    video_url = output[0] if isinstance(output, list) else output
+          video_url = output[0] if isinstance(output, list) else output
 
-                    st.video(video_url)
-                    deduct_credits(user_email, required_credits)
-                    st.success(f"✅ Video generated & {required_credits} credits deducted!")
-                except Exception as e:
-                    st.error(f"Error: {e}")
+          st.video(video_url)
+          deduct_credits(user_email, required_credits)
+          st.success(
+              f"✅ Video generated & {required_credits} credits deducted!"
+          )
+        except Exception as e:
+          st.error(f"Error: {e}")
