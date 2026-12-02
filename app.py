@@ -437,7 +437,6 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
               model_id,
               input={"prompt": img_prompt.strip()},
           )
-          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
           image_url = str(output[0]) if isinstance(output, list) else str(output)
 
           st.image(image_url, caption="Generated Image")
@@ -449,10 +448,30 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
 # ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
 elif ai_mode == "🎥 Replicate Image-to-Video":
   st.title("🎥 Replicate Image-to-Video Generator")
-  st.write("Generate cinematic videos using MiniMax AI")
+  st.write("Generate cinematic videos using MiniMax AI Models")
+
+  # MiniMax വീഡിയോ മോഡലുകൾ തിരഞ്ഞെടുക്കാനുള്ള സെലക്ഷൻ
+  video_model_choice = st.selectbox(
+      "Select MiniMax Video Model:",
+      (
+          "🚀 MiniMax H3 Highspeed",
+          "⚡ MiniMax H3 Lite",
+          "🎬 MiniMax Video-01 (Hailuo)",
+          "🎥 Hailuo 2.3",
+      ),
+  )
+
+  if "H3 Highspeed" in video_model_choice:
+    video_model_id = "minimax/h3-highspeed"
+  elif "H3 Lite" in video_model_choice:
+    video_model_id = "minimax/h3-lite"
+  elif "Video-01" in video_model_choice:
+    video_model_id = "minimax/video-01"
+  else:
+    video_model_id = "minimax/hailuo-2.3"
 
   video_duration = st.slider(
-      "Select Video Duration (Seconds):", min_value=5, max_value=60, value=5
+      "Select Video Duration (Seconds):", min_value=5, max_value=10, value=5
   )
   required_credits = video_duration * 3
 
@@ -479,7 +498,9 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
     elif credits < required_credits:
       st.error(f"❌ You need at least {required_credits} credits!")
     else:
-      with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
+      with st.spinner(
+          f"⏳ Generating video via {video_model_choice}... Please wait..."
+      ):
         try:
           with tempfile.NamedTemporaryFile(
               delete=False, suffix=".jpg"
@@ -494,11 +515,10 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
                 "prompt_optimizer": True,
             }
 
-            output = replicate.run("minimax/video-01", input=inputs)
+            output = replicate.run(video_model_id, input=inputs)
 
           os.unlink(tmp_file_path)
 
-          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
           video_url = str(output[0]) if isinstance(output, list) else str(output)
 
           st.video(video_url)
