@@ -452,7 +452,7 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
   st.write("Generate cinematic videos using MiniMax AI")
 
   video_duration = st.slider(
-      "Select Video Duration (Seconds):", min_value=5, max_value=10, value=5
+      "Select Video Duration (Seconds):", min_value=5, max_value=60, value=5
   )
   required_credits = video_duration * 3
 
