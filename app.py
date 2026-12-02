@@ -15,30 +15,32 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS to hide Streamlit header, icon, and footer
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style
 st.markdown(
     """
     <style>
-        /* സ്റ്റ്രീംലിറ്റിന്റെ ഹെഡറും ഡിഫോൾട്ട് ഐക്കണുകളും ഹൈഡ് ചെയ്യാൻ */
-        header[data-testid="stHeader"] {
-            display: none !important;
-        }
-
-        /* ഫൂട്ടറിലെ 'Made with Streamlit' ഒഴിവാക്കാൻ */
-        #MainMenu {visibility: hidden;}
-        footer {visibility: hidden;}
-
         .stApp {
             background-color: #0e1117;
             color: #ffffff;
         }
-        .card {
-            background: #1e212b;
-            padding: 20px;
-            border-radius: 10px;
-            border: 1px solid #30363d;
+        /* സ്റ്റ്രീംലിറ്റ് ഡിഫോൾട്ട് ഫൂട്ടർ മാത്രം ഹൈഡ് ചെയ്യുന്നു */
+        #MainMenu {visibility: hidden;}
+        footer {visibility: hidden;}
+
+        .kps-header {
+            display: flex;
+            align-items: center;
+            padding: 10px 0px;
+            border-bottom: 1px solid #30363d;
             margin-bottom: 20px;
         }
+        .kps-logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4F8BF9;
+            text-decoration: none;
+        }
+
         @media screen and (max-width: 768px) {
             .stChatInput {
                 position: fixed !important;
@@ -54,6 +56,16 @@ st.markdown(
             }
         }
     </style>
+""",
+    unsafe_allow_html=True,
+)
+
+# --- KPSPOINT Custom Header ---
+st.markdown(
+    """
+    <div class="kps-header">
+        <span class="kps-logo">🚀 KPSPOINT AI Studio</span>
+    </div>
 """,
     unsafe_allow_html=True,
 )
