@@ -23,7 +23,6 @@ st.markdown(
             background-color: #0e1117;
             color: #ffffff;
         }
-        /* സ്റ്റ്രീംലിറ്റ് ഡിഫോൾട്ട് ഫൂട്ടർ മാത്രം ഹൈഡ് ചെയ്യുന്നു */
         #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
 
@@ -106,9 +105,9 @@ def get_user_credits(email):
       return response.data[0]["credits"]
     else:
       supabase.table("subscriptions").insert(
-          {"email": email, "credits": 10}
-      ).execute()
-      return 10
+          {"email": email, "credits": 500}
+      ).execute()  # Starter credits
+      return 500
   except Exception as e:
     st.error(f"Database Error: {e}")
     return None
@@ -153,7 +152,7 @@ if "order_id" in query_params and "email" in query_params:
       if order_data.get("order_status") == "PAID":
         st.session_state.user_email = return_email
         paid_amount = float(order_data.get("order_amount", 100))
-        added_credits = int(paid_amount / 10)  # ₹10 = 1 Credit
+        added_credits = int(paid_amount)  # 1 INR = 1 Credit
 
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
@@ -193,27 +192,21 @@ with st.sidebar:
     credits = get_user_credits(user_email)
     st.success(f"Logged in: {user_email}")
     if credits is not None:
-      st.metric("💰 Your Credits", credits)
+      st.metric("💰 Your Credits (₹)", credits)
 
     st.markdown("---")
-    st.subheader("💳 Recharge Credits (Cashfree)")
-    st.write("**Rate:** ₹10 = 1 Credit (Minimum ₹100)")
-
-    # Custom amount input for user
+    st.subheader("💳 Add Balance (Cashfree)")
     custom_amount = st.number_input(
         "Enter amount in INR (Min ₹100):",
         min_value=100.0,
         step=10.0,
         value=100.0,
     )
-    calculated_credits = int(custom_amount / 10)
-    st.info(f"🎁 You will get: **{calculated_credits} Credits**")
 
     if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
       try:
         app_id = st.secrets["CASHFREE_APP_ID"]
         secret_key = st.secrets["CASHFREE_SECRET_KEY"]
-
         url_cf = "https://api.cashfree.com/pg/orders"
 
         headers = {
@@ -245,36 +238,20 @@ with st.sidebar:
         }
 
         response = requests.post(url_cf, json=payload, headers=headers)
-
-        if response.status_code == 200 or response.status_code == 201:
+        if response.status_code in [200, 201]:
           res_data = response.json()
           payment_link = res_data.get("payment_link") or res_data.get("link_url")
-
-          if not payment_link:
-            session_id = res_data.get("payment_session_id")
-            if session_id:
-              payment_link = f"https://payments.cashfree.com/order/#{session_id}"
-
           if payment_link:
-            st.success("Payment Link Generated!")
             st.markdown(
                 f"👉 <a href='{payment_link}' target='_blank'"
-                f" style='color: #4F8BF9; font-size: 18px; font-weight:"
+                f" style='color: #4F8BF9; font-size: 16px; font-weight:"
                 f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
                 unsafe_allow_html=True,
             )
-          else:
-            st.error("Payment link could not be generated!")
-            st.json(res_data)
         else:
-          st.error(f"Cashfree Error ({response.status_code}): {response.text}")
-
+          st.error(f"Cashfree Error: {response.text}")
       except Exception as e:
         st.error(f"Connection Error: {e}")
-
-    st.markdown("---")
-    st.markdown("#### 🌍 International Users")
-    st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
 
 # --- Main App UI ---
 current_user = st.session_state.user_email
@@ -293,24 +270,14 @@ if not current_user:
   st.stop()
 
 credits = get_user_credits(current_user)
-if credits is None:
-  st.stop()
-
 if credits <= 0:
-  st.error(
-      "❌ You have 0 credits left! Please recharge from the sidebar to"
-      " continue."
-  )
+  st.error("❌ Insufficient balance! Please recharge from the sidebar.")
   st.stop()
 
 # --- Mode Selection ---
 ai_mode = st.radio(
     "Choose Service:",
-    [
-        "💬 AI Chat & Voice",
-        "🎨 Replicate Text-to-Image",
-        "🎥 Replicate Image-to-Video",
-    ],
+    ["💬 AI Chat & Voice", "🎬 MiniMax / Hailuo AI Models"],
     horizontal=True,
 )
 
@@ -319,7 +286,6 @@ st.markdown("---")
 # ==================== 1. AI CHAT & VOICE ====================
 if ai_mode == "💬 AI Chat & Voice":
   st.title("🤖 AI Assistant & Voice Chat")
-  st.info("ℹ️ Note: 1 Credit will be deducted for every 10 chats.")
 
   if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -334,177 +300,168 @@ if ai_mode == "💬 AI Chat & Voice":
       else:
         st.markdown(message["content"])
 
-  st.markdown("### 🎙️ Voice Input")
-  audio_value = st.audio_input("Record your voice prompt:")
-
-  if audio_value is not None:
-    if st.button("🚀 Send Voice Query"):
-      if credits < 0.1:
-        st.error("❌ Not enough credits for chat!")
-      else:
-        audio_bytes = audio_value.getvalue()
-
-        st.session_state.messages.append(
-            {"role": "user", "content": audio_bytes, "is_audio": True}
-        )
-        with st.chat_message("user"):
-          st.audio(audio_bytes)
-
-        with st.chat_message("assistant"):
-          with st.spinner("⏳ AI is listening and thinking..."):
-            try:
-              response = model.generate_content([
-                  {"mime_type": "audio/wav", "data": audio_bytes},
-                  (
-                      "Listen to this audio query and answer accordingly in Pure"
-                      " Malayalam script."
-                  ),
-              ])
-              st.markdown(response.text)
-              st.session_state.messages.append({
-                  "role": "assistant",
-                  "content": response.text,
-                  "is_audio": False,
-              })
-              deduct_credits(current_user, 0.1)
-            except Exception as e:
-              st.error(f"Error processing audio: {e}")
-
   prompt = st.chat_input("Ask AI anything...")
   if prompt:
-    if credits < 0.1:
-      st.error("❌ Not enough credits for chat!")
-    else:
-      st.session_state.messages.append(
-          {"role": "user", "content": prompt, "is_audio": False}
-      )
-      with st.chat_message("user"):
-        st.markdown(prompt)
+    st.session_state.messages.append(
+        {"role": "user", "content": prompt, "is_audio": False}
+    )
+    with st.chat_message("user"):
+      st.markdown(prompt)
 
-      with st.chat_message("assistant"):
-        with st.spinner("⏳ AI is thinking..."):
-          try:
-            response = st.session_state.chat_session.send_message(prompt)
-            st.markdown(response.text)
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": response.text,
-                "is_audio": False,
-            })
-            deduct_credits(current_user, 0.1)
-          except Exception as e:
-            st.error(f"Error: {e}")
-
-# ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
-elif ai_mode == "🎨 Replicate Text-to-Image":
-  st.title("🎨 Replicate Text-to-Image Generator")
-  st.write("Generate high-quality images using advanced models")
-
-  image_model_choice = st.selectbox(
-      "Select Image Model & Quality:",
-      (
-          "⚡ FLUX Schnell (1 Credit - ₹10)",
-          "🔥 FLUX 1.1 Pro (1 Credit - ₹10)",
-          "🎨 Ideogram v3 Quality (2 Credits - ₹20)",
-      ),
-  )
-
-  img_prompt = st.text_input(
-      "Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city"
-  )
-
-  if "Schnell" in image_model_choice:
-    model_id = "black-forest-labs/flux-schnell"
-    image_cost = 1
-  elif "Pro" in image_model_choice:
-    model_id = "black-forest-labs/flux-1.1-pro"
-    image_cost = 1
-  else:
-    model_id = "ideogram-ai/ideogram-v3-quality"
-    image_cost = 2
-
-  st.write(f"💰 **Cost:** {image_cost} Credit(s)")
-
-  if st.button("Generate Image 🖼️", key="btn_gen_img"):
-    if not img_prompt.strip():
-      st.warning("Please enter a prompt!")
-    elif credits < image_cost:
-      st.error(f"❌ You need at least {image_cost} credit(s)!")
-    else:
-      with st.spinner("⏳ Generating image..."):
+    with st.chat_message("assistant"):
+      with st.spinner("⏳ AI is thinking..."):
         try:
-          output = replicate.run(
-              model_id,
-              input={"prompt": img_prompt.strip()},
-          )
-          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
-          image_url = str(output[0]) if isinstance(output, list) else str(output)
-
-          st.image(image_url, caption="Generated Image")
-          deduct_credits(current_user, image_cost)
-          st.success(f"✅ Image generated & {image_cost} credit(s) deducted!")
+          response = st.session_state.chat_session.send_message(prompt)
+          st.markdown(response.text)
+          st.session_state.messages.append({
+              "role": "assistant",
+              "content": response.text,
+              "is_audio": False,
+          })
         except Exception as e:
           st.error(f"Error: {e}")
 
-# ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
-elif ai_mode == "🎥 Replicate Image-to-Video":
-  st.title("🎥 Replicate Image-to-Video Generator")
-  st.write("Generate cinematic videos using MiniMax AI")
+# ==================== 2. MINIMAX / HAILUO AI MODELS ====================
+elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
+  st.title("🎬 MiniMax & Hailuo Video / Image Studio")
 
-  video_duration = st.slider(
-      "Select Video Duration (Seconds):", min_value=5, max_value=60, value=5
+  # മോഡലുകളുടെ ലിസ്റ്റും നിരക്കും Replicate Ref ഉം
+  pricing_data = {
+      "MiniMax/H3-Lite (480P)": {
+          "type": "video",
+          "rate": 4.0,
+          "ref": "minimax/h3-lite",
+      },
+      "MiniMax/H3-Lite (768P)": {
+          "type": "video",
+          "rate": 3.6,
+          "ref": "minimax/h3-lite",
+      },
+      "MiniMax/H3-Highspeed (768P)": {
+          "type": "video",
+          "rate": 5.5,
+          "ref": "minimax/h3-highspeed",
+      },
+      "MiniMax/H3 (768P)": {"type": "video", "rate": 12.0, "ref": "minimax/h3"},
+      "MiniMax/2K Output": {
+          "type": "video",
+          "rate": 20.0,
+          "ref": "minimax/video-01",
+      },
+      "Hailuo-2.3-Fast (768P)": {
+          "type": "video",
+          "rate": 6.25,
+          "ref": "minimax/hailuo-2.3-fast",
+      },
+      "Hailuo-2.3 (768P)": {
+          "type": "video",
+          "rate": 6.35,
+          "ref": "minimax/hailuo-2.3",
+      },
+      "Hailuo-02-Fast (512P)": {
+          "type": "video",
+          "rate": 6.15,
+          "ref": "minimax/hailuo-02-fast",
+      },
+      "Hailuo-02 (512P)": {
+          "type": "video",
+          "rate": 6.16,
+          "ref": "minimax/hailuo-02",
+      },
+      "MiniMax/Image-01 (Per Image)": {
+          "type": "image",
+          "rate": 2.0,
+          "ref": "minimax/image-01",
+      },
+      "MiniMax/Video-01-Director": {
+          "type": "fixed",
+          "rate": 58.0,
+          "ref": "minimax/video-01-director",
+      },
+      "MiniMax/Video-01-Live": {
+          "type": "fixed",
+          "rate": 58.0,
+          "ref": "minimax/video-01-live",
+      },
+      "MiniMax/Video-01 (T2V)": {
+          "type": "fixed",
+          "rate": 58.0,
+          "ref": "minimax/video-01",
+      },
+  }
+
+  selected_model = st.selectbox(
+      "നിങ്ങളുടെ AI മോഡൽ തിരഞ്ഞെടുക്കുക:", list(pricing_data.keys())
   )
-  required_credits = video_duration * 3
+  model_info = pricing_data[selected_model]
 
-  st.write(
-      f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})"
+  prompt = st.text_area(
+      "പ്രോംപ്റ്റ് (Prompt) നൽകുക:", "A cinematic drone shot over the mountains..."
   )
 
-  uploaded_image = st.file_uploader(
-      "Upload Source Image:", type=["jpg", "jpeg", "png"]
-  )
-  if uploaded_image is not None:
-    st.image(uploaded_image, caption="Uploaded Image", width=300)
+  total_cost = 0
+  duration = 1
+  count = 1
 
-  video_prompt = st.text_input(
-      "Enter video prompt/instructions:",
-      placeholder="e.g., Cinematic camera movement, high quality...",
-  )
+  if model_info["type"] == "video":
+    st.info(f"നിരക്ക്: ₹{model_info['rate']} / സെക്കൻഡ്")
+    duration = st.number_input(
+        "വീഡിയോയുടെ ദൈർഘ്യം (സെക്കൻഡിൽ):",
+        min_value=1,
+        max_value=300,
+        value=5,
+    )
+    total_cost = duration * model_info["rate"]
 
-  if st.button("Generate Video 🎬", key="btn_i2v"):
-    if uploaded_image is None:
-      st.warning("Please upload an image first!")
-    elif not video_prompt.strip():
-      st.warning("Please enter a prompt!")
-    elif credits < required_credits:
-      st.error(f"❌ You need at least {required_credits} credits!")
+  elif model_info["type"] == "image":
+    st.info(f"നിരക്ക്: ₹{model_info['rate']} / ഇമേജ്")
+    count = st.number_input(
+        "ആവശ്യമായ ചിത്രങ്ങളുടെ എണ്ണം:", min_value=1, max_value=50, value=1
+    )
+    total_cost = count * model_info["rate"]
+
+  elif model_info["type"] == "fixed":
+    st.info(f"നിരക്ക്: ഫിക്സഡ് നിരക്ക് ₹{model_info['rate']} / ഔട്ട്പുട്ട്")
+    count = st.number_input(
+        "എണ്ണം:", min_value=1, max_value=10, value=1
+    )
+    total_cost = count * model_info["rate"]
+
+  st.markdown("---")
+  st.subheader(f"💳 ആകെ ചെലവ്: ₹ {total_cost:.2f}")
+
+  if st.button("🚀 ജനറേറ്റ് ചെയ്ത് ഔട്ട്പുട്ട് എടുക്കുക"):
+    if credits < total_cost:
+      st.error("❌ നിങ്ങളുടെ അക്കൗണ്ടിൽ ആവശ്യത്തിന് ബാലൻസ് ഇല്ല!")
+    elif not prompt.strip():
+      st.warning("ദയവായി പ്രോംപ്റ്റ് നൽകുക!")
     else:
-      with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
+      with st.spinner(
+          "⏳ Replicate API വഴി AI ഔട്ട്പുട്ട് ജനറേറ്റ് ചെയ്യുന്നു..."
+      ):
         try:
-          with tempfile.NamedTemporaryFile(
-              delete=False, suffix=".jpg"
-          ) as tmp_file:
-            tmp_file.write(uploaded_image.getvalue())
-            tmp_file_path = tmp_file.name
+          # Replicate API Call
+          input_data = {"prompt": prompt.strip()}
+          if model_info["type"] == "video":
+            input_data["duration"] = duration
 
-          with open(tmp_file_path, "rb") as image_file:
-            inputs = {
-                "prompt": video_prompt.strip(),
-                "first_frame_image": image_file,
-                "prompt_optimizer": True,
-            }
+          output = replicate.run(model_info["ref"], input=input_data)
 
-            output = replicate.run("minimax/video-01", input=inputs)
-
-          os.unlink(tmp_file_path)
-
-          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
-          video_url = str(output[0]) if isinstance(output, list) else str(output)
-
-          st.video(video_url)
-          deduct_credits(current_user, required_credits)
+          # Credits കുറയ്ക്കുക
+          deduct_credits(current_user, total_cost)
           st.success(
-              f"✅ Video generated & {required_credits} credits deducted!"
+              f"✅ വിജയകരമായി ജനറേറ്റ് ചെയ്തു! ₹{total_cost:.2f} അക്കൗണ്ടിൽ"
+              " നിന്ന് ഡെഡക്റ്റ് ചെയ്തു."
           )
+
+          # ഔട്ട്പുട്ട് കാണിക്കുക
+          output_url = (
+              str(output[0]) if isinstance(output, list) else str(output)
+          )
+          if model_info["type"] == "image":
+            st.image(output_url, caption="Generated Image")
+          else:
+            st.video(output_url)
+
         except Exception as e:
-          st.error(f"Error: {e}")
+          st.error(f"Replicate API Error: {e}")
