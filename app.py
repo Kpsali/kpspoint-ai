@@ -97,6 +97,7 @@ Rules:
 2. Be helpful, precise, and polite.
 """
 
+# Updated model to support images and multimodal chat
 model = genai.GenerativeModel(
     model_name="gemini-3.5-flash-lite", system_instruction=SYSTEM_INSTRUCTION
 )
@@ -405,34 +406,106 @@ ai_mode = st.radio(
 
 st.markdown("---")
 
-# ==================== 1. AI CHAT ====================
+# ==================== 1. AI CHAT & VOICE ====================
 if ai_mode == "💬 AI Chat & Voice":
-  st.title("🤖 AI Assistant")
+  st.title("🤖 AI Assistant (Chat, Image & Voice)")
+
   if "messages" not in st.session_state:
     st.session_state.messages = []
   if "chat_session" not in st.session_state:
     st.session_state.chat_session = model.start_chat(history=[])
 
+  # Display past chat messages
   for message in st.session_state.messages:
     with st.chat_message(message["role"]):
+      if "image" in message and message["image"]:
+        st.image(message["image"], width=250)
       st.markdown(message["content"])
 
+  # --- Voice / Audio Input Option ---
+  st.markdown("### 🎙️ Voice Input (Optional)")
+  audio_file = st.audio_input("Speak your message:")
+
+  # --- Image Upload Option ---
+  uploaded_chat_img = st.file_uploader(
+      "Upload an Image to ask AI:", type=["jpg", "png", "jpeg"]
+  )
+
   prompt = st.chat_input("Ask AI anything...")
-  if prompt:
+
+  # Handle Voice Input conversion if available
+  voice_prompt = ""
+  if audio_file is not None:
+    with st.spinner("🎧 Transcribing voice..."):
+      try:
+        audio_bytes = audio_file.read()
+        # Save temp audio file
+        with tempfile.NamedTemporaryFile(
+            delete=False, suffix=".wav"
+        ) as tmp_audio:
+          tmp_audio.write(audio_bytes)
+          tmp_audio_path = tmp_audio.name
+
+        # Using Gemini to transcribe/answer audio directly
+        audio_ref = genai.upload_file(tmp_audio_path)
+        voice_response = model.generate_content([
+            audio_ref,
+            (
+                "Listen to this audio and reply or answer the user query in the"
+                " same language."
+            ),
+        ])
+        voice_prompt = voice_response.text
+        os.unlink(tmp_audio_path)
+      except Exception as e:
+        st.error(f"Voice Transcription Error: {e}")
+
+  # Final active prompt selection
+  active_prompt = prompt if prompt else voice_prompt
+
+  if active_prompt or uploaded_chat_img:
     if credits < 1:
       st.error("❌ Not enough credits!")
     else:
-      st.session_state.messages.append({"role": "user", "content": prompt})
+      user_content = (
+          active_prompt
+          if active_prompt
+          else "Please analyze this image."
+      )
+
+      # Display User Message
       with st.chat_message("user"):
-        st.markdown(prompt)
+        if uploaded_chat_img:
+          st.image(uploaded_chat_img, width=250)
+        st.markdown(user_content)
+
+      # Append to session state
+      msg_dict = {
+          "role": "user",
+          "content": user_content,
+          "image": uploaded_chat_img.getvalue() if uploaded_chat_img else None,
+      }
+      st.session_state.messages.append(msg_dict)
+
+      # Generate Assistant Response
       with st.chat_message("assistant"):
         with st.spinner("⏳ Thinking..."):
-          response = st.session_state.chat_session.send_message(prompt)
-          st.markdown(response.text)
-          st.session_state.messages.append(
-              {"role": "assistant", "content": response.text}
-          )
-          deduct_credits(current_user, 1)
+          try:
+            if uploaded_chat_img:
+              img = Image.open(uploaded_chat_img)
+              response = model.generate_content([img, user_content])
+            else:
+              response = st.session_state.chat_session.send_message(
+                  user_content
+              )
+
+            st.markdown(response.text)
+            st.session_state.messages.append(
+                {"role": "assistant", "content": response.text, "image": None}
+            )
+            deduct_credits(current_user, 1)
+          except Exception as e:
+            st.error(f"Error: {e}")
 
 # ==================== 2. fal.ai VIDEO STUDIO ====================
 elif ai_mode == "🎥 fal.ai Video Studio":
