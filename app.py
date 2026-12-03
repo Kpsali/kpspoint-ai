@@ -405,7 +405,6 @@ ai_mode = st.radio(
 )
 
 st.markdown("---")
-
 # ==================== 1. AI CHAT & VOICE ====================
 if ai_mode == "💬 AI Chat & Voice":
   st.title("🤖 AI Assistant (Chat, Image & Voice)")
@@ -431,7 +430,10 @@ if ai_mode == "💬 AI Chat & Voice":
       "Upload an Image to ask AI:", type=["jpg", "png", "jpeg"]
   )
 
-  prompt = st.chat_input("Ask AI anything...")
+  # Using a form for chat input to prevent auto-rerun/re-submission bugs
+  with st.form(key="chat_form", clear_on_submit=True):
+    prompt = st.text_input("Ask AI anything...")
+    submit_chat = st.form_submit_button("Send 🚀")
 
   voice_prompt = ""
   if audio_file is not None:
@@ -454,7 +456,7 @@ if ai_mode == "💬 AI Chat & Voice":
         st.error(f"Voice Processing Error: {e}")
 
   # Final active prompt selection
-  active_prompt = prompt if prompt else voice_prompt
+  active_prompt = prompt if (submit_chat and prompt) else voice_prompt
 
   if active_prompt or uploaded_chat_img:
     if credits < 1:
@@ -499,7 +501,6 @@ if ai_mode == "💬 AI Chat & Voice":
             deduct_credits(current_user, 1)
           except Exception as e:
             st.error(f"Error: {e}")
-
 # ==================== 2. fal.ai VIDEO STUDIO ====================
 elif ai_mode == "🎥 fal.ai Video Studio":
   st.title("🎥 fal.ai Advanced Video Studio")
