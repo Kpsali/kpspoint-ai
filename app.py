@@ -103,7 +103,7 @@ def get_user_credits(email):
     if response.data:
       return response.data[0]["credits"]
     else:
-      # പുതിയ യൂസർക്ക് 100 ഫ്രീ ക്രെഡിറ്റ് (₹100) നൽകുന്നു
+      # പുതിയ യൂസർക്ക് ആദ്യമായി നൽകുന്ന ഫ്രീ ക്രെഡിറ്റ് 100
       supabase.table("subscriptions").insert(
           {"email": email, "credits": 100}
       ).execute()
