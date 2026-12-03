@@ -294,7 +294,6 @@ with st.sidebar:
         try:
           client_id = st.secrets["PAYPAL_CLIENT_ID"]
           client_secret = st.secrets["PAYPAL_SECRET"]
-          # Use sandbox URL for testing or api-m.paypal.com for live
           paypal_url = "https://api-m.paypal.com/v1/oauth2/token"
 
           auth_response = requests.post(
@@ -602,32 +601,26 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
       "Gemini 3.1 Flash TTS (₹10 per 1000 chars)": {
           "ref": "fal-ai/gemini-3.1-flash-tts",
           "rate": 10,
-          "input_key": "text",  # ഇവിടെ text ആവശ്യമാണ്
       },
       "xAI Text to Speech (₹6 per 1000 chars)": {
           "ref": "xai/tts/v1",
           "rate": 6,
-          "input_key": "text",
       },
       "ElevenLabs TTS Turbo v2.5 (₹11 per 1000 chars)": {
           "ref": "fal-ai/elevenlabs/tts/turbo-v2.5",
           "rate": 11,
-          "input_key": "text",
       },
       "ElevenLabs Multilingual v2 (₹20 per 1000 chars)": {
           "ref": "fal-ai/elevenlabs/tts/multilingual-v2",
           "rate": 20,
-          "input_key": "text",
       },
       "MiniMax Speech-02 HD (₹20 per 1000 chars)": {
           "ref": "fal-ai/minimax/speech-02-hd",
           "rate": 20,
-          "input_key": "text",
       },
       "Elevenlabs Sound Effects V2 (₹1 per 53 sec)": {
           "ref": "fal-ai/elevenlabs/sound-effects/v2",
           "rate": 1,
-          "input_key": "prompt",  # Sound effects-ന് ചിലപ്പോൾ prompt ആയിരിക്കാം
       },
   }
 
@@ -649,9 +642,11 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
     else:
       with st.spinner("⏳ Generating audio via fal.ai..."):
         try:
-          # മോഡൽ അനുസരിച്ച് 'text' അല്ലെങ്കിൽ 'prompt' എന്ന് ഡയനാമിക് ആയി എടുക്കും
-          key_name = a_info.get("input_key", "text")
-          arguments = {key_name: audio_text.strip()}
+          # text ഉം prompt ഉം ഒരുമിച്ച് അയക്കുന്നു (ഇതുവഴി രണ്ട് മോഡലുകളുടെയും എറർ ഒഴിവാക്കാം)
+          arguments = {
+              "text": audio_text.strip(),
+              "prompt": audio_text.strip(),
+          }
 
           handler = fal_client.submit(a_info["ref"], arguments=arguments)
           result = handler.get()
@@ -666,6 +661,7 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
           st.success(f"✅ Audio generated & {cost} credits deducted!")
         except Exception as e:
           st.error(f"Error: {e}")
+
 # ==================== 5. fal.ai 3D STUDIO ====================
 elif ai_mode == "🧊 fal.ai 3D Studio":
   st.title("🧊 fal.ai 3D Model Studio")
