@@ -209,7 +209,7 @@ with st.sidebar:
     calculated_credits = int(custom_amount)
     st.info(f"🎁 You will get: **{calculated_credits} Credits**")
 
-    if st.button(f"Pay ₹{custom_amount} via  🚀"):
+    if st.button(f"Pay ₹{custom_amount} via All UPI,Cards,Net Bank 🚀"):
       try:
         app_id = st.secrets["CASHFREE_APP_ID"]
         secret_key = st.secrets["CASHFREE_SECRET_KEY"]
