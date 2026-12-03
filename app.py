@@ -454,7 +454,7 @@ elif ai_mode == "🎥 fal.ai Video Studio":
           "rate": 4,
           "type": "sec",
       },
-      "Kling Video v2.5 Turbo Pro (₹14/sec)": {
+      "Kling Video v2.5 Turbo Pro (₹15/sec)": {
           "ref": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
           "rate": 14,
           "type": "sec",
@@ -469,15 +469,15 @@ elif ai_mode == "🎥 fal.ai Video Studio":
           "rate": 24,
           "type": "sec",
       },
-      "Seedance 2 Reference to Video (₹5 per 1000 tokens)": {
+      "Seedance 2 Reference to Video (video ₹39/sec)": {
           "ref": "bytedance/seedance-2.0/reference-to-video",
-          "rate": 5,
-          "type": "token",
+          "rate": 39,
+          "type": "sec",
       },
-      "Seedance 2 Image to Video (₹5 per 1000 tokens)": {
+      "Seedance 2 Image to Video (video ₹39/sec)": {
           "ref": "bytedance/seedance-2.0/image-to-video",
-          "rate": 5,
-          "type": "token",
+          "rate": 39,
+          "type": "sec",
       },
   }
 
