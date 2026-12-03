@@ -556,7 +556,7 @@ elif ai_mode == "🎨 fal.ai Image Studio":
           "ref": "fal-ai/z-image/turbo",
           "cost": 1,
       },
-      "Nano Banana (₹8 per image)": {"ref": "fal-ai/nano-banana", "cost": 8},
+      "Nano Banana (₹8 per image)": {"ref": "fal-ai/nano-banana", "cost": 18},
       "Nano Banana 2 (₹16 per image)": {
           "ref": "fal-ai/nano-banana-2",
           "cost": 16,
