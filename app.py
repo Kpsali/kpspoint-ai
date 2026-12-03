@@ -77,13 +77,12 @@ url: str = st.secrets["SUPABASE_URL"]
 key: str = st.secrets["SUPABASE_KEY"]
 supabase: Client = create_client(url, key)
 
-# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
+# --- SYSTEM INSTRUCTION FOR ENGLISH ---
 SYSTEM_INSTRUCTION = """
 You are the AI assistant for KPSPOINT AI Studio. 
 Rules:
-1. Always reply in Pure Malayalam script (മലയാളം ലിപിയിൽ മാത്രം) if the user asks in Malayalam or Manglish.
-2. If asked in English, reply in English.
-3. Be helpful, precise, and polite.
+1. Always reply in English.
+2. Be helpful, precise, and polite.
 """
 
 model = genai.GenerativeModel(
@@ -116,7 +115,6 @@ def deduct_credits(email, amount):
   current_credits = get_user_credits(email)
   if current_credits is None:
     return 0
-  # ഫ്ലോട്ട് വാല്യൂ വരാതിരിക്കാൻ int() ഉപയോഗിക്കുക
   new_credits = int(current_credits - amount)
   supabase.table("subscriptions").update({"credits": new_credits}).eq(
       "email", email
@@ -246,9 +244,13 @@ with st.sidebar:
           payment_link = res_data.get("payment_link") or res_data.get("link_url")
           if payment_link:
             st.markdown(
-                f"👉 <a href='{payment_link}' target='_blank'"
-                f" style='color: #4F8BF9; font-size: 16px; font-weight:"
-                f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
+                f"""
+                <div style="text-align: center; margin-top: 10px;">
+                    <a href="{payment_link}" target="_blank" style="background-color: #4F8BF9; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
+                        👉 Click here to Pay ₹{custom_amount} 🚀
+                    </a>
+                </div>
+                """,
                 unsafe_allow_html=True,
             )
         else:
@@ -393,12 +395,12 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
   }
 
   selected_model = st.selectbox(
-      "നിങ്ങളുടെ AI മോഡൽ തിരഞ്ഞെടുക്കുക:", list(pricing_data.keys())
+      "Select your AI Model:", list(pricing_data.keys())
   )
   model_info = pricing_data[selected_model]
 
   prompt = st.text_area(
-      "പ്രോംപ്റ്റ് (Prompt) നൽകുക:", "A cinematic drone shot over the mountains..."
+      "Enter Prompt:", "A cinematic drone shot over the mountains..."
   )
 
   total_cost = 0
@@ -406,10 +408,10 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
   count = 1
 
   if model_info["type"] == "video":
-    st.info(f"നിരക്ക്: ₹{model_info['rate']} / സെക്കൻഡ്")
+    st.info(f"Rate: ₹{model_info['rate']} / second")
     duration = int(
         st.number_input(
-            "വീഡിയോയുടെ ദൈർഘ്യം (സെക്കൻഡിൽ):",
+            "Video Duration (in seconds):",
             min_value=1,
             max_value=300,
             value=5,
@@ -419,40 +421,34 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
     total_cost = duration * model_info["rate"]
 
   elif model_info["type"] == "image":
-    st.info(f"നിരക്ക്: ₹{model_info['rate']} / ഇമേജ്")
+    st.info(f"Rate: ₹{model_info['rate']} / image")
     count = int(
         st.number_input(
-            "ആവശ്യമായ ചിത്രങ്ങളുടെ എണ്ണം:",
-            min_value=1,
-            max_value=50,
-            value=1,
-            step=1,
+            "Number of Images:", min_value=1, max_value=50, value=1, step=1
         )
     )
     total_cost = count * model_info["rate"]
 
   elif model_info["type"] == "fixed":
-    st.info(f"നിരക്ക്: ഫിക്സഡ് നിരക്ക് ₹{model_info['rate']} / ഔട്ട്പുട്ട്")
+    st.info(f"Rate: Fixed Rate ₹{model_info['rate']} / output")
     count = int(
-        st.number_input("എണ്ണം:", min_value=1, max_value=10, value=1, step=1)
+        st.number_input("Count:", min_value=1, max_value=10, value=1, step=1)
     )
     total_cost = count * model_info["rate"]
 
   st.markdown("---")
-  st.subheader(f"💳 ആകെ ചെലവ്: ₹ {total_cost:.2f}")
+  st.subheader(f"💳 Total Cost: ₹ {total_cost:.2f}")
 
-  if st.button("🚀 ജനറേറ്റ് ചെയ്ത് ഔട്ട്പുട്ട് എടുക്കുക"):
+  if st.button("🚀 Generate & Get Output"):
     if credits < total_cost:
       st.error(
-          f"❌ നിങ്ങളുടെ അക്കൗണ്ടിൽ ആവശ്യത്തിന് ബാലൻസ് ഇല്ല! (Available:"
-          f" ₹{credits}, Required: ₹{total_cost})"
+          f"❌ Insufficient balance! (Available: ₹{credits}, Required:"
+          f" ₹{total_cost})"
       )
     elif not prompt.strip():
-      st.warning("ദയവായി പ്രോംപ്റ്റ് നൽകുക!")
+      st.warning("Please enter a prompt!")
     else:
-      with st.spinner(
-          "⏳ Replicate API വഴി AI ഔട്ട്പുട്ട് ജനറേറ്റ് ചെയ്യുന്നു..."
-      ):
+      with st.spinner("⏳ Generating AI output via Replicate API..."):
         try:
           input_data = {"prompt": prompt.strip()}
           if model_info["type"] == "video":
@@ -462,8 +458,8 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
 
           deduct_credits(current_user, total_cost)
           st.success(
-              f"✅ വിജയകരമായി ജനറേറ്റ് ചെയ്തു! ₹{total_cost:.2f} അക്കൗണ്ടിൽ"
-              " നിന്ന് ഡെഡക്റ്റ് ചെയ്തു."
+              f"✅ Generated successfully! ₹{total_cost:.2f} deducted from your"
+              " account."
           )
 
           output_url = (
