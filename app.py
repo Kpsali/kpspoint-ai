@@ -126,6 +126,9 @@ def deduct_credits(email, amount):
 if "user_email" not in st.session_state:
   st.session_state.user_email = ""
 
+if "payment_link" not in st.session_state:
+  st.session_state.payment_link = None
+
 # --- Check Payment Return from Cashfree ---
 query_params = st.query_params
 if "order_id" in query_params and "email" in query_params:
@@ -204,66 +207,62 @@ with st.sidebar:
     )
     st.info(f"🎁 You will get: **{int(custom_amount)} Credits**")
 
-    with st.form("payment_form"):
-      pay_submitted = st.form_submit_button(
-          f"Pay ₹{custom_amount} via UPI, Cards & NetBanking 🚀"
+    if st.button("Generate Payment Link 🚀"):
+      try:
+        app_id = st.secrets["CASHFREE_APP_ID"]
+        secret_key = st.secrets["CASHFREE_SECRET_KEY"]
+        url_cf = "https://api.cashfree.com/pg/orders"
+
+        headers = {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "x-client-id": app_id,
+            "x-client-secret": secret_key,
+            "x-api-version": "2023-08-01",
+        }
+
+        order_id = f"order_{int(time.time())}"
+        app_url = "https://kpspoint-ai.streamlit.app"
+
+        payload = {
+            "order_id": order_id,
+            "order_amount": float(custom_amount),
+            "order_currency": "INR",
+            "customer_details": {
+                "customer_id": f"cust_{int(time.time())}",
+                "customer_phone": "9999999999",
+                "customer_name": user_email.split("@")[0],
+                "customer_email": user_email,
+            },
+            "order_meta": {
+                "return_url": (
+                    f"{app_url}/?order_id={order_id}&email={user_email}"
+                )
+            },
+        }
+
+        response = requests.post(url_cf, json=payload, headers=headers)
+        if response.status_code in [200, 201]:
+          res_data = response.json()
+          st.session_state.payment_link = res_data.get("payment_link") or res_data.get(
+              "link_url"
+          )
+        else:
+          st.error(f"Payment Error: {response.text}")
+      except Exception as e:
+        st.error(f"Connection Error: {e}")
+
+    if st.session_state.payment_link:
+      st.markdown(
+          f"""
+            <div style="text-align: center; margin-top: 10px;">
+                <a href="{st.session_state.payment_link}" target="_blank" style="background-color: #4F8BF9; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
+                    👉 Click here to Pay ₹{custom_amount} 🚀
+                </a>
+            </div>
+            """,
+          unsafe_allow_html=True,
       )
-
-      if pay_submitted:
-        try:
-          app_id = st.secrets["CASHFREE_APP_ID"]
-          secret_key = st.secrets["CASHFREE_SECRET_KEY"]
-          url_cf = "https://api.cashfree.com/pg/orders"
-
-          headers = {
-              "accept": "application/json",
-              "content-type": "application/json",
-              "x-client-id": app_id,
-              "x-client-secret": secret_key,
-              "x-api-version": "2023-08-01",
-          }
-
-          order_id = f"order_{int(time.time())}"
-          app_url = "https://kpspoint-ai.streamlit.app"
-
-          payload = {
-              "order_id": order_id,
-              "order_amount": float(custom_amount),
-              "order_currency": "INR",
-              "customer_details": {
-                  "customer_id": f"cust_{int(time.time())}",
-                  "customer_phone": "9999999999",
-                  "customer_name": user_email.split("@")[0],
-                  "customer_email": user_email,
-              },
-              "order_meta": {
-                  "return_url": (
-                      f"{app_url}/?order_id={order_id}&email={user_email}"
-                  )
-              },
-          }
-
-          response = requests.post(url_cf, json=payload, headers=headers)
-          if response.status_code in [200, 201]:
-            res_data = response.json()
-            payment_link = res_data.get("payment_link") or res_data.get(
-                "link_url"
-            )
-            if payment_link:
-              st.markdown(
-                  f"""
-                  <div style="text-align: center; margin-top: 10px;">
-                      <a href="{payment_link}" target="_blank" style="background-color: #4F8BF9; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
-                          👉 Click here to Pay ₹{custom_amount} 🚀
-                      </a>
-                  </div>
-                  """,
-                  unsafe_allow_html=True,
-              )
-          else:
-            st.error(f"Payment Error: {response.text}")
-        except Exception as e:
-          st.error(f"Connection Error: {e}")
 
 # --- Main App UI ---
 current_user = st.session_state.user_email
