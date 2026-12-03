@@ -72,9 +72,7 @@ st.markdown(
 # --- API Configuration ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
-os.environ["FAL_KEY"] = st.secrets[
-    "FAL_KEY"
-]  # <--- fal.ai API Key added here
+os.environ["FAL_KEY"] = st.secrets["FAL_KEY"]
 
 # --- Supabase Configuration ---
 url: str = st.secrets["SUPABASE_URL"]
@@ -213,11 +211,10 @@ with st.sidebar:
     calculated_credits = int(custom_amount)
     st.info(f"🎁 You will get: **{calculated_credits} Credits**")
 
-    if st.button(f"Pay ₹{custom_amount} via All UPI,Cards,Net Bank 🚀"):
+    if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
       try:
         app_id = st.secrets["CASHFREE_APP_ID"]
         secret_key = st.secrets["CASHFREE_SECRET_KEY"]
-
         url_cf = "https://api.cashfree.com/pg/orders"
 
         headers = {
@@ -249,47 +246,36 @@ with st.sidebar:
         }
 
         response = requests.post(url_cf, json=payload, headers=headers)
-
         if response.status_code in [200, 201]:
           res_data = response.json()
           payment_link = res_data.get("payment_link") or res_data.get("link_url")
-
-          if not payment_link:
-            session_id = res_data.get("payment_session_id")
-            if session_id:
-              payment_link = f"https://payments.cashfree.com/order/#{session_id}"
+          if not payment_link and "payment_session_id" in res_data:
+            payment_link = (
+                f"https://payments.cashfree.com/order/#{res_data['payment_session_id']}"
+            )
 
           if payment_link:
             st.success("Payment Link Generated!")
             st.markdown(
                 f"👉 <a href='{payment_link}' target='_blank'"
                 f" style='color: #4F8BF9; font-size: 18px; font-weight:"
-                f" bold;'>Click here to Pay ₹{custom_amount} via UPI / Cards / Net Banking 🚀</a>",
+                f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
                 unsafe_allow_html=True,
             )
           else:
             st.error("Payment link could not be generated!")
-            st.json(res_data)
         else:
-          st.error(f"Cashfree Error ({response.status_code}): {response.text}")
-
+          st.error(f"Cashfree Error: {response.text}")
       except Exception as e:
         st.error(f"Connection Error: {e}")
-
-    st.markdown("---")
-    st.markdown("#### 🌍 International Users")
-    st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
 
     if st.button("Sign Out 🚪"):
       st.session_state.user_email = ""
       st.session_state.messages = []
-      if "chat_session" in st.session_state:
-        del st.session_state.chat_session
       st.rerun()
 
 # --- Main App UI ---
 current_user = st.session_state.user_email
-
 if not current_user:
   st.markdown(
       "<h1 style='text-align: center; color: #4F8BF9;'>🚀 Welcome to KPSPOINT"
@@ -304,9 +290,6 @@ if not current_user:
   st.stop()
 
 credits = get_user_credits(current_user)
-if credits is None:
-  st.stop()
-
 if credits <= 0:
   st.error(
       "❌ You have 0 credits left! Please recharge from the sidebar to"
@@ -316,409 +299,328 @@ if credits <= 0:
 
 # --- Mode Selection ---
 ai_mode = st.radio(
-    "Choose Service:",
+    "Choose Service Category:",
     [
         "💬 AI Chat & Voice",
-        "🎨 Replicate Text-to-Image",
-        "🚀 fal.ai Image Studio",
-        "🎥 MiniMax / Hailuo Video Studio",
+        "🎥 fal.ai Video Studio",
+        "🎨 fal.ai Image Studio",
+        "🔊 fal.ai Audio Studio",
+        "🧊 fal.ai 3D Studio",
     ],
     horizontal=True,
 )
 
 st.markdown("---")
 
-# ==================== 1. AI CHAT & VOICE ====================
+# ==================== 1. AI CHAT ====================
 if ai_mode == "💬 AI Chat & Voice":
-  st.title("🤖 AI Assistant & Voice Chat")
-  st.info("ℹ️ Note: 1 Credit will be deducted for every chat.")
-
+  st.title("🤖 AI Assistant")
   if "messages" not in st.session_state:
     st.session_state.messages = []
-
   if "chat_session" not in st.session_state:
     st.session_state.chat_session = model.start_chat(history=[])
 
   for message in st.session_state.messages:
     with st.chat_message(message["role"]):
-      if message["role"] == "user" and message.get("is_audio"):
-        st.audio(message["content"])
-      else:
-        st.markdown(message["content"])
+      st.markdown(message["content"])
 
   prompt = st.chat_input("Ask AI anything...")
   if prompt:
     if credits < 1:
-      st.error("❌ Not enough credits for chat!")
+      st.error("❌ Not enough credits!")
     else:
-      st.session_state.messages.append(
-          {"role": "user", "content": prompt, "is_audio": False}
-      )
+      st.session_state.messages.append({"role": "user", "content": prompt})
       with st.chat_message("user"):
         st.markdown(prompt)
-
       with st.chat_message("assistant"):
-        with st.spinner("⏳ AI is thinking..."):
-          try:
-            response = st.session_state.chat_session.send_message(prompt)
-            st.markdown(response.text)
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": response.text,
-                "is_audio": False,
-            })
-            deduct_credits(current_user, 1)
-          except Exception as e:
-            st.error(f"Error: {e}")
-
-# ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
-elif ai_mode == "🎨 Replicate Text-to-Image":
-  st.title("🎨 Replicate Text-to-Image Generator")
-  st.write("Generate high-quality images using advanced models")
-
-  image_model_choice = st.selectbox(
-      "Select Image Model & Quality:",
-      (
-          "⚡ FLUX Schnell (10 Credits - ₹10)",
-          "🔥 FLUX 1.1 Pro (10 Credits - ₹10)",
-          "🎨 Ideogram v3 Quality (20 Credits - ₹20)",
-          "🖼️ MiniMax Image-01 (2 Credits - ₹2)",
-      ),
-  )
-
-  img_prompt = st.text_input(
-      "Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city"
-  )
-
-  if "Schnell" in image_model_choice:
-    model_id = "black-forest-labs/flux-schnell"
-    image_cost = 10
-  elif "Pro" in image_model_choice:
-    model_id = "black-forest-labs/flux-1.1-pro"
-    image_cost = 10
-  elif "Ideogram" in image_model_choice:
-    model_id = "ideogram-ai/ideogram-v3-quality"
-    image_cost = 20
-  else:
-    model_id = "minimax/image-01"
-    image_cost = 2
-
-  st.write(f"💰 **Cost:** {image_cost} Credit(s)")
-
-  if st.button("Generate Image 🖼️", key="btn_gen_img"):
-    if not img_prompt.strip():
-      st.warning("Please enter a prompt!")
-    elif credits < image_cost:
-      st.error(f"❌ You need at least {image_cost} credit(s)!")
-    else:
-      with st.spinner("⏳ Generating image..."):
-        try:
-          output = replicate.run(
-              model_id,
-              input={"prompt": img_prompt.strip()},
+        with st.spinner("⏳ Thinking..."):
+          response = st.session_state.chat_session.send_message(prompt)
+          st.markdown(response.text)
+          st.session_state.messages.append(
+              {"role": "assistant", "content": response.text}
           )
-          image_url = str(output[0]) if isinstance(output, list) else str(output)
+          deduct_credits(current_user, 1)
 
-          st.image(image_url, caption="Generated Image")
-          deduct_credits(current_user, image_cost)
-          st.success(f"✅ Image generated & {image_cost} credit(s) deducted!")
+# ==================== 2. fal.ai VIDEO STUDIO ====================
+elif ai_mode == "🎥 fal.ai Video Studio":
+  st.title("🎥 fal.ai Advanced Video Studio")
+
+  video_models = {
+      "H3 Max Reference to Video (₹10/sec)": {
+          "ref": "minimax/h3-max/reference-to-video",
+          "rate": 10,
+          "type": "sec",
+      },
+      "H3 Max Image to Video (₹6/sec)": {
+          "ref": "minimax/h3-max/image-to-video",
+          "rate": 6,
+          "type": "sec",
+      },
+      "H3 Max Text to Video (₹6/sec)": {
+          "ref": "minimax/h3-max/text-to-video",
+          "rate": 6,
+          "type": "sec",
+      },
+      "H3 Max Turbo Image to Video (₹4/sec)": {
+          "ref": "minimax/h3-max-turbo/image-to-video",
+          "rate": 4,
+          "type": "sec",
+      },
+      "H3 Max Turbo Text to Video (₹4/sec)": {
+          "ref": "minimax/h3-max-turbo/text-to-video",
+          "rate": 4,
+          "type": "sec",
+      },
+      "Kling Video v2.5 Turbo Pro (₹14/sec)": {
+          "ref": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
+          "rate": 14,
+          "type": "sec",
+      },
+      "Kling Video v3 Image to Video Pro (₹24/sec)": {
+          "ref": "fal-ai/kling-video/v3/pro/image-to-video",
+          "rate": 24,
+          "type": "sec",
+      },
+      "Kling Video v3 Text to Video Pro (₹24/sec)": {
+          "ref": "fal-ai/kling-video/v3/pro/text-to-video",
+          "rate": 24,
+          "type": "sec",
+      },
+      "Seedance 2 Reference to Video (₹5 per 1000 tokens)": {
+          "ref": "bytedance/seedance-2.0/reference-to-video",
+          "rate": 5,
+          "type": "token",
+      },
+      "Seedance 2 Image to Video (₹5 per 1000 tokens)": {
+          "ref": "bytedance/seedance-2.0/image-to-video",
+          "rate": 5,
+          "type": "token",
+      },
+  }
+
+  selected_v_model = st.selectbox(
+      "Select Video Model:", list(video_models.keys())
+  )
+  v_info = video_models[selected_v_model]
+
+  v_prompt = st.text_area("Enter video prompt:")
+  uploaded_v_img = st.file_uploader(
+      "Upload Source Image (if required):", type=["jpg", "png", "jpeg"]
+  )
+
+  cost = 0
+  duration = 5
+  if v_info["type"] == "sec":
+    duration = st.number_input("Duration (Seconds):", 1, 15, 5)
+    cost = int(duration * v_info["rate"])
+  else:
+    cost = v_info["rate"]  # Fixed rate per generation/tokens
+
+  st.info(f"💰 Total Cost: **{cost} Credits (₹{cost})**")
+
+  if st.button("Generate Video 🎬"):
+    if not v_prompt.strip():
+      st.warning("Please enter a prompt!")
+    elif credits < cost:
+      st.error("❌ Not enough credits!")
+    else:
+      with st.spinner("⏳ Generating video via fal.ai..."):
+        try:
+          inputs = {"prompt": v_prompt.strip()}
+          if uploaded_v_img:
+            img_url = fal_client.upload(
+                uploaded_v_img.getvalue(), "image/jpeg"
+            )
+            inputs["image_url"] = img_url
+
+          if v_info["type"] == "sec":
+            inputs["duration"] = duration
+
+          handler = fal_client.submit(v_info["ref"], arguments=inputs)
+          result = handler.get()
+          video_url = (
+              result.get("video", {}).get("url")
+              or result.get("video_url")
+              or result[0]
+          )
+
+          st.video(video_url)
+          deduct_credits(current_user, cost)
+          st.success(f"✅ Video generated & {cost} credits deducted!")
         except Exception as e:
           st.error(f"Error: {e}")
 
 # ==================== 3. fal.ai IMAGE STUDIO ====================
-elif ai_mode == "🚀 fal.ai Image Studio":
-  st.title("🚀 fal.ai Fast Image Generator")
-  st.write("Generate stunning images instantly using fal.ai models (Flux)")
+elif ai_mode == "🎨 fal.ai Image Studio":
+  st.title("🎨 fal.ai Advanced Image Studio")
 
-  fal_model_choice = st.selectbox(
-      "Select fal.ai Model:",
-      (
-          "⚡ FLUX.1 Schnell (5 Credits - ₹5)",
-          "🔥 FLUX.1 Dev (10 Credits - ₹10)",
-      ),
-  )
-
-  fal_prompt = st.text_input(
-      "Enter prompt for fal.ai:",
-      placeholder="e.g., A futuristic cyberpunk city in neon lights",
-  )
-
-  if "Schnell" in fal_model_choice:
-    fal_model_id = "fal-ai/flux/schnell"
-    fal_cost = 5
-  else:
-    fal_model_id = "fal-ai/flux/dev"
-    fal_cost = 10
-
-  st.write(f"💰 **Cost:** {fal_cost} Credit(s)")
-
-  if st.button("Generate via fal.ai 🎨", key="btn_fal_gen"):
-    if not fal_prompt.strip():
-      st.warning("Please enter a prompt!")
-    elif credits < fal_cost:
-      st.error(
-          f"❌ You need at least {fal_cost} credit(s)! Your balance is {credits}"
-          " credits."
-      )
-    else:
-      with st.spinner("⏳ Generating image via fal.ai... Please wait..."):
-        try:
-          handler = fal_client.submit(
-              fal_model_id,
-              arguments={"prompt": fal_prompt.strip()},
-          )
-          result = handler.get()
-          image_url = result["images"][0]["url"]
-
-          st.image(image_url, caption="Generated by fal.ai")
-          deduct_credits(current_user, fal_cost)
-          st.success(
-              f"✅ Image generated successfully & {fal_cost} credit(s) deducted!"
-          )
-
-        except Exception as e:
-          st.error(f"fal.ai API Error: {e}")
-
-# ==================== 4. MINIMAX / HAILUO VIDEO STUDIO ====================
-elif ai_mode == "🎥 MiniMax / Hailuo Video Studio":
-  st.title("🎥 MiniMax & Hailuo Video Studio")
-  st.write(
-      "Generate cinematic videos with advanced models and precise pricing."
-  )
-
-  pricing_data = {
-      "MiniMax H3-Lite (480P)": {
-          "ref": "minimax/h3-lite",
-          "type": "video",
-          "rate": 4.00,
-          "resolution": "480P",
+  image_models = {
+      "FLUX.1 Schnell (₹1 per Megapixel)": {
+          "ref": "fal-ai/flux/schnell",
+          "cost": 1,
       },
-      "MiniMax H3-Lite (768P)": {
-          "ref": "minimax/h3-lite",
-          "type": "video",
-          "rate": 3.60,
-          "resolution": "768P",
+      "Z Image Turbo (₹1 per Megapixel)": {
+          "ref": "fal-ai/z-image/turbo",
+          "cost": 1,
       },
-      "MiniMax H3-Highspeed (768P)": {
-          "ref": "minimax/h3-highspeed",
-          "type": "video",
-          "rate": 5.50,
-          "resolution": "768P",
+      "Nano Banana (₹8 per image)": {"ref": "fal-ai/nano-banana", "cost": 8},
+      "Nano Banana 2 (₹16 per image)": {
+          "ref": "fal-ai/nano-banana-2",
+          "cost": 16,
       },
-      "MiniMax H3 (768P)": {
-          "ref": "minimax/h3",
-          "type": "video",
-          "rate": 12.00,
-          "resolution": "768P",
+      "Nano Banana Pro (₹25 per image)": {
+          "ref": "fal-ai/nano-banana-pro",
+          "cost": 25,
       },
-      "MiniMax 2K Output": {
-          "ref": "minimax/video-01",
-          "type": "video",
-          "rate": 20.00,
-          "resolution": "2K",
-      },
-      "Hailuo-2.3-Fast (768P - Option 1)": {
-          "ref": "minimax/hailuo-2.3-fast",
-          "type": "video",
-          "rate": 6.25,
-          "resolution": "768P",
-      },
-      "Hailuo-2.3-Fast (768P - Option 2)": {
-          "ref": "minimax/hailuo-2.3-fast",
-          "type": "video",
-          "rate": 10.40,
-          "resolution": "768P",
-      },
-      "Hailuo-2.3-Fast (1080P)": {
-          "ref": "minimax/hailuo-2.3-fast",
-          "type": "video",
-          "rate": 6.45,
-          "resolution": "1080P",
-      },
-      "Hailuo-2.3 (768P - Option 1)": {
-          "ref": "minimax/hailuo-2.3",
-          "type": "video",
-          "rate": 6.35,
-          "resolution": "768P",
-      },
-      "Hailuo-2.3 (768P - Option 2)": {
-          "ref": "minimax/hailuo-2.3",
-          "type": "video",
-          "rate": 10.62,
-          "resolution": "768P",
-      },
-      "Hailuo-2.3 (1080P)": {
-          "ref": "minimax/hailuo-2.3",
-          "type": "video",
-          "rate": 6.55,
-          "resolution": "1080P",
-      },
-      "Hailuo-02-Fast (512P - Option 1)": {
-          "ref": "minimax/hailuo-02-fast",
-          "type": "video",
-          "rate": 6.15,
-          "resolution": "512P",
-      },
-      "Hailuo-02-Fast (512P - Option 2)": {
-          "ref": "minimax/hailuo-02-fast",
-          "type": "video",
-          "rate": 10.21,
-          "resolution": "512P",
-      },
-      "Hailuo-02 (512P - Option 1)": {
-          "ref": "minimax/hailuo-02",
-          "type": "video",
-          "rate": 6.16,
-          "resolution": "512P",
-      },
-      "Hailuo-02 (512P - Option 2)": {
-          "ref": "minimax/hailuo-02",
-          "type": "video",
-          "rate": 10.21,
-          "resolution": "512P",
-      },
-      "Hailuo-02 (768P - Option 1)": {
-          "ref": "minimax/hailuo-02",
-          "type": "video",
-          "rate": 6.33,
-          "resolution": "768P",
-      },
-      "Hailuo-02 (768P - Option 2)": {
-          "ref": "minimax/hailuo-02",
-          "type": "video",
-          "rate": 10.53,
-          "resolution": "768P",
-      },
-      "Hailuo-02 (1080P)": {
-          "ref": "minimax/hailuo-02",
-          "type": "video",
-          "rate": 6.57,
-          "resolution": "1080P",
-      },
-      "MiniMax Video-01-Director (Fixed)": {
-          "ref": "minimax/video-01-director",
-          "type": "fixed",
-          "rate": 58.00,
-          "resolution": "Standard",
-      },
-      "MiniMax Video-01-Live (Fixed)": {
-          "ref": "minimax/video-01-live",
-          "type": "fixed",
-          "rate": 58.00,
-          "resolution": "Standard",
-      },
-      "MiniMax Video-01 T2V (Fixed)": {
-          "ref": "minimax/video-01",
-          "type": "fixed",
-          "rate": 58.00,
-          "resolution": "T2V",
-      },
-      "MiniMax Video-01 S2V (Fixed)": {
-          "ref": "minimax/video-01",
-          "type": "fixed",
-          "rate": 58.00,
-          "resolution": "S2V",
+      "GPT Image 2 API (₹150 per unit)": {
+          "ref": "openai/gpt-image-2",
+          "cost": 150,
       },
   }
 
-  selected_model = st.selectbox(
-      "Select AI Model & Resolution:", list(pricing_data.keys())
+  selected_i_model = st.selectbox(
+      "Select Image Model:", list(image_models.keys())
   )
-  model_info = pricing_data[selected_model]
+  i_info = image_models[selected_i_model]
 
-  st.info(
-      f"ℹ️ Model: `{selected_model}` | Resolution:"
-      f" **{model_info['resolution']}** | Rate: ₹{model_info['rate']}"
-  )
+  i_prompt = st.text_input("Enter image prompt:")
+  st.info(f"💰 Cost: **{i_info['cost']} Credits (₹{i_info['cost']})**")
 
-  uploaded_image = st.file_uploader(
-      "Upload Source Image (Optional for S2V/Image-to-Video):",
-      type=["jpg", "jpeg", "png"],
-  )
-  if uploaded_image is not None:
-    st.image(uploaded_image, caption="Uploaded Source Image", width=300)
-
-  video_prompt = st.text_area(
-      "Enter video prompt/instructions:",
-      placeholder="e.g., Cinematic camera movement, high quality...",
-  )
-
-  total_cost = 0
-  duration = 5
-  count = 1
-
-  if model_info["type"] == "video":
-    st.write(f"💰 **Rate:** ₹{model_info['rate']} per second of output video")
-    duration = int(
-        st.number_input(
-            "Select Video Duration (Seconds):",
-            min_value=1,
-            max_value=60,
-            value=5,
-            step=1,
-        )
-    )
-    total_cost = int(duration * model_info["rate"])
-
-  elif model_info["type"] == "fixed":
-    st.write(f"💰 **Rate:** Fixed ₹{model_info['rate']} per output video")
-    count = int(
-        st.number_input(
-            "Select Number of Outputs:",
-            min_value=1,
-            max_value=10,
-            value=1,
-            step=1,
-        )
-    )
-    total_cost = int(count * model_info["rate"])
-
-  st.markdown("---")
-  st.subheader(f"💳 Total Cost: ₹{total_cost} Credits")
-
-  if st.button("Generate Video 🎬", key="btn_video_gen"):
-    if not video_prompt.strip():
+  if st.button("Generate Image 🖼️"):
+    if not i_prompt.strip():
       st.warning("Please enter a prompt!")
-    elif credits < total_cost:
-      st.error(
-          f"❌ You need at least {total_cost} credits! Your current balance is"
-          f" {credits} credits."
-      )
+    elif credits < i_info["cost"]:
+      st.error("❌ Not enough credits!")
     else:
-      with st.spinner(
-          "⏳ Generating video via Replicate API... Please wait..."
-      ):
+      with st.spinner("⏳ Generating image via fal.ai..."):
         try:
-          inputs = {
-              "prompt": video_prompt.strip(),
-              "prompt_optimizer": True,
-          }
-
-          if model_info["type"] == "video":
-            inputs["duration"] = int(duration)
-            inputs["resolution"] = model_info["resolution"]
-
-          if uploaded_image is not None:
-            with tempfile.NamedTemporaryFile(
-                delete=False, suffix=".jpg"
-            ) as tmp_file:
-              tmp_file.write(uploaded_image.getvalue())
-              tmp_file_path = tmp_file.name
-
-            with open(tmp_file_path, "rb") as image_file:
-              inputs["first_frame_image"] = image_file
-              output = replicate.run(model_info["ref"], input=inputs)
-            os.unlink(tmp_file_path)
-          else:
-            output = replicate.run(model_info["ref"], input=inputs)
-
-          deduct_credits(current_user, total_cost)
-
-          video_url = str(output[0]) if isinstance(output, list) else str(output)
-          st.video(video_url)
-          st.success(
-              f"✅ Video generated & {total_cost} credits deducted successfully!"
+          handler = fal_client.submit(
+              i_info["ref"], arguments={"prompt": i_prompt.strip()}
+          )
+          result = handler.get()
+          img_url = (
+              result.get("images", [{}])[0].get("url")
+              or result.get("image", {}).get("url")
+              or result[0]
           )
 
+          st.image(img_url)
+          deduct_credits(current_user, i_info["cost"])
+          st.success(f"✅ Image generated & {i_info['cost']} credits deducted!")
         except Exception as e:
-          st.error(f"Replicate API Error: {e}")
+          st.error(f"Error: {e}")
+
+# ==================== 4. fal.ai AUDIO STUDIO ====================
+elif ai_mode == "🔊 fal.ai Audio Studio":
+  st.title("🔊 fal.ai Audio & TTS Studio")
+
+  audio_models = {
+      "Gemini 3.1 Flash TTS (₹10 per 1000 chars)": {
+          "ref": "fal-ai/gemini-3.1-flash-tts",
+          "rate": 10,
+      },
+      "xAI Text to Speech (₹6 per 1000 chars)": {
+          "ref": "xai/tts/v1",
+          "rate": 6,
+      },
+      "ElevenLabs TTS Turbo v2.5 (₹11 per 1000 chars)": {
+          "ref": "fal-ai/elevenlabs/tts/turbo-v2.5",
+          "rate": 11,
+      },
+      "ElevenLabs Multilingual v2 (₹20 per 1000 chars)": {
+          "ref": "fal-ai/elevenlabs/tts/multilingual-v2",
+          "rate": 20,
+      },
+      "MiniMax Speech-02 HD (₹20 per 1000 chars)": {
+          "ref": "fal-ai/minimax/speech-02-hd",
+          "rate": 20,
+      },
+      "Elevenlabs Sound Effects V2 (₹1 per 53 sec)": {
+          "ref": "fal-ai/elevenlabs/sound-effects/v2",
+          "rate": 1,
+      },
+  }
+
+  selected_a_model = st.selectbox(
+      "Select Audio Model:", list(audio_models.keys())
+  )
+  a_info = audio_models[selected_a_model]
+
+  audio_text = st.text_area("Enter text for TTS or Sound Effect:")
+  cost = a_info["rate"] if "chars" in selected_a_model else 1
+
+  st.info(f"💰 Cost: **{cost} Credits (₹{cost})**")
+
+  if st.button("Generate Audio 🔊"):
+    if not audio_text.strip():
+      st.warning("Please enter text!")
+    elif credits < cost:
+      st.error("❌ Not enough credits!")
+    else:
+      with st.spinner("⏳ Generating audio via fal.ai..."):
+        try:
+          handler = fal_client.submit(
+              a_info["ref"], arguments={"text": audio_text.strip()}
+          )
+          result = handler.get()
+          audio_url = (
+              result.get("audio", {}).get("url")
+              or result.get("audio_url")
+              or result[0]
+          )
+
+          st.audio(audio_url)
+          deduct_credits(current_user, cost)
+          st.success(f"✅ Audio generated & {cost} credits deducted!")
+        except Exception as e:
+          st.error(f"Error: {e}")
+
+# ==================== 5. fal.ai 3D STUDIO ====================
+elif ai_mode == "🧊 fal.ai 3D Studio":
+  st.title("🧊 fal.ai 3D Model Studio")
+
+  models_3d = {
+      "Tripo H3.1 Image/Text to 3D (₹3)": {
+          "ref": "tripo3d/h3.1/image-to-3d",
+          "cost": 3,
+      },
+      "Trellis (₹5)": {"ref": "fal-ai/trellis", "cost": 5},
+      "Trellis 2 (₹9)": {"ref": "fal-ai/trellis-2", "cost": 9},
+      "Sam 3 3D Objects (₹5)": {"ref": "fal-ai/sam-3/3d-objects", "cost": 5},
+      "Meshy 6 Preview (₹140)": {
+          "ref": "fal-ai/meshy/v6-preview/image-to-3d",
+          "cost": 140,
+      },
+  }
+
+  selected_3d = st.selectbox("Select 3D Model:", list(models_3d.keys()))
+  t_info = models_3d[selected_3d]
+
+  prompt_3d = st.text_input("Enter 3D prompt / upload image:")
+  uploaded_3d_img = st.file_uploader(
+      "Upload Source Image (if needed):", type=["jpg", "png", "jpeg"]
+  )
+
+  st.info(f"💰 Cost: **{t_info['cost']} Credits (₹{t_info['cost']})**")
+
+  if st.button("Generate 3D Model 🧊"):
+    if credits < t_info["cost"]:
+      st.error("❌ Not enough credits!")
+    else:
+      with st.spinner("⏳ Generating 3D model via fal.ai..."):
+        try:
+          inputs = {"prompt": prompt_3d.strip() if prompt_3d else ""}
+          if uploaded_3d_img:
+            inputs["image_url"] = fal_client.upload(
+                uploaded_3d_img.getvalue(), "image/jpeg"
+            )
+
+          handler = fal_client.submit(t_info["ref"], arguments=inputs)
+          result = handler.get()
+          st.success(
+              f"✅ 3D Model generated successfully & {t_info['cost']} credits"
+              " deducted!"
+          )
+          st.json(result)
+        except Exception as e:
+          st.error(f"Error: {e}")
