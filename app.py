@@ -136,6 +136,10 @@ if "order_id" in query_params and "email" in query_params:
   try:
     app_id = st.secrets["CASHFREE_APP_ID"]
     secret_key = st.secrets["CASHFREE_SECRET_KEY"]
+
+    # Check environment (Production or Sandbox)
+    # If using production, use 'https://api.cashfree.com/pg/orders/'
+    # If using sandbox, use 'https://sandbox.cashfree.com/pg/orders/'
     url_cf_verify = f"https://api.cashfree.com/pg/orders/{return_order_id}"
 
     headers = {
@@ -150,24 +154,33 @@ if "order_id" in query_params and "email" in query_params:
       order_data = response.json()
       if order_data.get("order_status") == "PAID":
         st.session_state.user_email = return_email
-        paid_amount = float(order_data.get("order_amount", 100))
-        added_credits = int(paid_amount)  # ₹1 = 1 Credit (Integer ആയി മാറ്റി)
+
+        # Safe conversion to float and then to int to avoid errors
+        raw_amount = order_data.get("order_amount", 100)
+        paid_amount = float(raw_amount) if raw_amount else 100.0
+        added_credits = int(paid_amount)  # ₹1 = 1 Credit
 
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
-          new_credits = int(current_credits + added_credits)
+          new_credits = int(current_credits) + added_credits
+
+          # Update credits in Supabase
           supabase.table("subscriptions").update({"credits": new_credits}).eq(
               "email", return_email
           ).execute()
+
           st.success(
               f"🎉 Payment Successful! {added_credits} Credits added to your"
               " account."
           )
           st.query_params.clear()
           st.rerun()
+      else:
+        st.warning(f"Payment status is: {order_data.get('order_status')}")
+    else:
+      st.error(f"Cashfree Verification Failed: {response.text}")
   except Exception as e:
     st.error(f"Payment verification error: {e}")
-
 
 # --- Sidebar UI ---
 with st.sidebar:
