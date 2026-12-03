@@ -4,6 +4,7 @@ import tempfile
 import time
 import google.generativeai as genai
 from PIL import Image
+import qrcode
 import replicate
 import requests
 import streamlit as st
@@ -14,22 +15,52 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
+# Custom CSS for Mobile Responsive & Fixed Chat Input Style
 st.markdown(
     """
     <style>
-        .stApp { background-color: #0e1117; color: #ffffff; }
+        .stApp {
+            background-color: #0e1117;
+            color: #ffffff;
+        }
+        /* സ്റ്റ്രീംലിറ്റ് ഡിഫോൾട്ട് ഫൂട്ടർ മാത്രം ഹൈഡ് ചെയ്യുന്നു */
         #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
+
         .kps-header {
-            display: flex; align-items: center; padding: 10px 0px;
-            border-bottom: 1px solid #30363d; margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            padding: 10px 0px;
+            border-bottom: 1px solid #30363d;
+            margin-bottom: 20px;
         }
-        .kps-logo { font-size: 24px; font-weight: bold; color: #4F8BF9; text-decoration: none; }
+        .kps-logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4F8BF9;
+            text-decoration: none;
+        }
+
+        @media screen and (max-width: 768px) {
+            .stChatInput {
+                position: fixed !important;
+                bottom: 10px !important;
+                left: 10px !important;
+                right: 120px !important;
+                padding: 0px !important;
+                background-color: #0e1117 !important;
+                z-index: 999999 !important;
+            }
+            .main .block-container {
+                padding-bottom: 110px;
+            }
+        }
     </style>
 """,
     unsafe_allow_html=True,
 )
 
+# --- KPSPOINT Custom Header ---
 st.markdown(
     """
     <div class="kps-header">
@@ -75,15 +106,18 @@ def get_user_credits(email):
       return response.data[0]["credits"]
     else:
       supabase.table("subscriptions").insert(
-          {"email": email, "credits": 50}
+          {"email": email, "credits": 10}
       ).execute()
-      return 50
+      return 10
   except Exception as e:
-    return 50
+    st.error(f"Database Error: {e}")
+    return None
 
 
 def deduct_credits(email, amount):
   current_credits = get_user_credits(email)
+  if current_credits is None:
+    return 0
   new_credits = current_credits - amount
   supabase.table("subscriptions").update({"credits": new_credits}).eq(
       "email", email
@@ -91,324 +125,386 @@ def deduct_credits(email, amount):
   return new_credits
 
 
-# --- Minimax Pricing & Model Mapping ---
-def get_pricing_models():
-  return {
-      "1": {
-          "name": "Minimax / h3-lite (480P)",
-          "replicate_id": "minimax/h3-lite",
-          "type": "per_second",
-          "rate": 4.0,
-          "desc": "480P Resolution",
-      },
-      "2": {
-          "name": "Minimax / h3-lite (768P)",
-          "replicate_id": "minimax/h3-lite",
-          "type": "per_second",
-          "rate": 3.6,
-          "desc": "768P Resolution",
-      },
-      "3": {
-          "name": "Minimax / h3-highspeed (768P)",
-          "replicate_id": "minimax/h3-highspeed",
-          "type": "per_second",
-          "rate": 5.5,
-          "desc": "768P Resolution",
-      },
-      "4": {
-          "name": "Minimax / h3 (768P)",
-          "replicate_id": "minimax/h3",
-          "type": "per_second",
-          "rate": 12.0,
-          "desc": "768P Resolution",
-      },
-      "5": {
-          "name": "Minimax / h3 (2K)",
-          "replicate_id": "minimax/h3",
-          "type": "per_second",
-          "rate": 20.0,
-          "desc": "2K Resolution",
-      },
-      "6": {
-          "name": "Minimax / hailuo-2.3-fast (768P - 6s)",
-          "replicate_id": "minimax/hailuo-2.3-fast",
-          "type": "fixed_video",
-          "rate": 25.0,
-          "desc": "768P, 6 seconds",
-      },
-      "7": {
-          "name": "Minimax / hailuo-2.3-fast (768P - 10s)",
-          "replicate_id": "minimax/hailuo-2.3-fast",
-          "type": "fixed_video",
-          "rate": 40.0,
-          "desc": "768P, 10 seconds",
-      },
-      "8": {
-          "name": "Minimax / hailuo-2.3-fast (1080P - 6s)",
-          "replicate_id": "minimax/hailuo-2.3-fast",
-          "type": "fixed_video",
-          "rate": 45.0,
-          "desc": "1080P, 6 seconds",
-      },
-      "9": {
-          "name": "Minimax / hailuo-2.3 (768P - 6s)",
-          "replicate_id": "minimax/hailuo-2.3",
-          "type": "fixed_video",
-          "rate": 35.0,
-          "desc": "768P, 6 seconds",
-      },
-      "10": {
-          "name": "Minimax / hailuo-2.3 (768P - 10s)",
-          "replicate_id": "minimax/hailuo-2.3",
-          "type": "fixed_video",
-          "rate": 62.0,
-          "desc": "768P, 10 seconds",
-      },
-      "11": {
-          "name": "Minimax / hailuo-2.3 (1080P - 6s)",
-          "replicate_id": "minimax/hailuo-2.3",
-          "type": "fixed_video",
-          "rate": 55.0,
-          "desc": "1080P, 6 seconds",
-      },
-      "12": {
-          "name": "Minimax / hailuo-02-fast (512P - 6s)",
-          "replicate_id": "minimax/hailuo-02-fast",
-          "type": "fixed_video",
-          "rate": 15.0,
-          "desc": "512P, 6 seconds",
-      },
-      "13": {
-          "name": "Minimax / hailuo-02-fast (512P - 10s)",
-          "replicate_id": "minimax/hailuo-02-fast",
-          "type": "fixed_video",
-          "rate": 21.0,
-          "desc": "512P, 10 seconds",
-      },
-      "14": {
-          "name": "Minimax / hailuo-02 (512P - 6s)",
-          "replicate_id": "minimax/hailuo-02",
-          "type": "fixed_video",
-          "rate": 16.0,
-          "desc": "512P, 6 seconds",
-      },
-      "15": {
-          "name": "Minimax / hailuo-02 (512P - 10s)",
-          "replicate_id": "minimax/hailuo-02",
-          "type": "fixed_video",
-          "rate": 21.0,
-          "desc": "512P, 10 seconds",
-      },
-      "16": {
-          "name": "Minimax / hailuo-02 (768P - 6s)",
-          "replicate_id": "minimax/hailuo-02",
-          "type": "fixed_video",
-          "rate": 33.0,
-          "desc": "768P, 6 seconds",
-      },
-      "17": {
-          "name": "Minimax / hailuo-02 (768P - 10s)",
-          "replicate_id": "minimax/hailuo-02",
-          "type": "fixed_video",
-          "rate": 53.0,
-          "desc": "768P, 10 seconds",
-      },
-      "18": {
-          "name": "Minimax / hailuo-02 (1080P - 6s)",
-          "replicate_id": "minimax/hailuo-02",
-          "type": "fixed_video",
-          "rate": 57.0,
-          "desc": "1080P, 6 seconds",
-      },
-      "19": {
-          "name": "Minimax / image-01",
-          "replicate_id": "minimax/image-01",
-          "type": "per_image",
-          "rate": 2.0,
-          "desc": "Per output image",
-      },
-      "20": {
-          "name": "Minimax / video-01-director",
-          "replicate_id": "minimax/video-01-director",
-          "type": "fixed_video",
-          "rate": 58.0,
-          "desc": "Per output video",
-      },
-      "21": {
-          "name": "Minimax / video-01-live",
-          "replicate_id": "minimax/video-01-live",
-          "type": "fixed_video",
-          "rate": 58.0,
-          "desc": "Per output video",
-      },
-      "22": {
-          "name": "Minimax / video-01 (t2v / s2v)",
-          "replicate_id": "minimax/video-01",
-          "type": "fixed_video",
-          "rate": 58.0,
-          "desc": "Per output video",
-      },
-  }
-
-
 # --- Session State for Email ---
 if "user_email" not in st.session_state:
   st.session_state.user_email = ""
 
+# --- Check Payment Return from Cashfree ---
+query_params = st.query_params
+if "order_id" in query_params and "email" in query_params:
+  return_order_id = query_params["order_id"]
+  return_email = query_params["email"]
+
+  try:
+    app_id = st.secrets["CASHFREE_APP_ID"]
+    secret_key = st.secrets["CASHFREE_SECRET_KEY"]
+    url_cf_verify = f"https://api.cashfree.com/pg/orders/{return_order_id}"
+
+    headers = {
+        "accept": "application/json",
+        "x-client-id": app_id,
+        "x-client-secret": secret_key,
+        "x-api-version": "2023-08-01",
+    }
+
+    response = requests.get(url_cf_verify, headers=headers)
+    if response.status_code == 200:
+      order_data = response.json()
+      if order_data.get("order_status") == "PAID":
+        st.session_state.user_email = return_email
+        paid_amount = float(order_data.get("order_amount", 100))
+        added_credits = int(paid_amount / 10)  # ₹10 = 1 Credit
+
+        current_credits = get_user_credits(return_email)
+        if current_credits is not None:
+          new_credits = current_credits + added_credits
+          supabase.table("subscriptions").update({"credits": new_credits}).eq(
+              "email", return_email
+          ).execute()
+          st.success(
+              f"🎉 Payment Successful! {added_credits} Credits added to your"
+              " account."
+          )
+          st.query_params.clear()
+          st.rerun()
+  except Exception as e:
+    st.error(f"Payment verification error: {e}")
+
+
+# --- Sidebar UI ---
 with st.sidebar:
-  st.subheader("🔐 Login")
-  email_input = st.text_input(
-      "Enter email:", value=st.session_state.user_email
-  )
-  if st.button("Login 🚀"):
-    if email_input:
-      st.session_state.user_email = email_input.strip().lower()
-      st.rerun()
+  st.subheader("🔐 Login / Sign Up")
+  with st.form("login_form"):
+    email_input = st.text_input(
+        "Enter your email to start:", value=st.session_state.user_email
+    )
+    login_submitted = st.form_submit_button("Login 🚀")
+
+    if login_submitted:
+      cleaned_email = email_input.strip().lower()
+      if cleaned_email and "@" in cleaned_email:
+        st.session_state.user_email = cleaned_email
+        st.rerun()
+      else:
+        st.warning("Please enter a valid email!")
 
   if st.session_state.user_email:
     user_email = st.session_state.user_email
     credits = get_user_credits(user_email)
-    st.success(f"User: {user_email}")
-    st.metric("💰 Credits (₹10 = 1 Credit)", credits)
+    st.success(f"Logged in: {user_email}")
+    if credits is not None:
+      st.metric("💰 Your Credits", credits)
 
-if not st.session_state.user_email:
-  st.warning("Please enter your email in the sidebar to continue.")
+    st.markdown("---")
+    st.subheader("💳 Recharge Credits (Cashfree)")
+    st.write("**Rate:** ₹10 = 1 Credit (Minimum ₹100)")
+
+    # Custom amount input for user
+    custom_amount = st.number_input(
+        "Enter amount in INR (Min ₹100):",
+        min_value=100.0,
+        step=10.0,
+        value=100.0,
+    )
+    calculated_credits = int(custom_amount / 10)
+    st.info(f"🎁 You will get: **{calculated_credits} Credits**")
+
+    if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
+      try:
+        app_id = st.secrets["CASHFREE_APP_ID"]
+        secret_key = st.secrets["CASHFREE_SECRET_KEY"]
+
+        url_cf = "https://api.cashfree.com/pg/orders"
+
+        headers = {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "x-client-id": app_id,
+            "x-client-secret": secret_key,
+            "x-api-version": "2023-08-01",
+        }
+
+        order_id = f"order_{int(time.time())}"
+        app_url = "https://kpspoint-ai.streamlit.app"
+
+        payload = {
+            "order_id": order_id,
+            "order_amount": float(custom_amount),
+            "order_currency": "INR",
+            "customer_details": {
+                "customer_id": f"cust_{int(time.time())}",
+                "customer_phone": "9999999999",
+                "customer_name": user_email.split("@")[0],
+                "customer_email": user_email,
+            },
+            "order_meta": {
+                "return_url": (
+                    f"{app_url}/?order_id={order_id}&email={user_email}"
+                )
+            },
+        }
+
+        response = requests.post(url_cf, json=payload, headers=headers)
+
+        if response.status_code == 200 or response.status_code == 201:
+          res_data = response.json()
+          payment_link = res_data.get("payment_link") or res_data.get("link_url")
+
+          if not payment_link:
+            session_id = res_data.get("payment_session_id")
+            if session_id:
+              payment_link = f"https://payments.cashfree.com/order/#{session_id}"
+
+          if payment_link:
+            st.success("Payment Link Generated!")
+            st.markdown(
+                f"👉 <a href='{payment_link}' target='_blank'"
+                f" style='color: #4F8BF9; font-size: 18px; font-weight:"
+                f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
+                unsafe_allow_html=True,
+            )
+          else:
+            st.error("Payment link could not be generated!")
+            st.json(res_data)
+        else:
+          st.error(f"Cashfree Error ({response.status_code}): {response.text}")
+
+      except Exception as e:
+        st.error(f"Connection Error: {e}")
+
+    st.markdown("---")
+    st.markdown("#### 🌍 International Users")
+    st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
+
+# --- Main App UI ---
+current_user = st.session_state.user_email
+
+if not current_user:
+  st.markdown(
+      "<h1 style='text-align: center; color: #4F8BF9;'>🚀 Welcome to KPSPOINT"
+      " AI Studio</h1>",
+      unsafe_allow_html=True,
+  )
+  st.markdown(
+      "<h3 style='text-align: center; color: gray;'>Please enter your email"
+      " in the sidebar to start.</h3>",
+      unsafe_allow_html=True,
+  )
   st.stop()
 
-# --- Main App ---
+credits = get_user_credits(current_user)
+if credits is None:
+  st.stop()
+
+if credits <= 0:
+  st.error(
+      "❌ You have 0 credits left! Please recharge from the sidebar to"
+      " continue."
+  )
+  st.stop()
+
+# --- Mode Selection ---
 ai_mode = st.radio(
     "Choose Service:",
-    ["💬 AI Chat", "🎥 Minimax Video & Billing Studio"],
+    [
+        "💬 AI Chat & Voice",
+        "🎨 Replicate Text-to-Image",
+        "🎥 Replicate Image-to-Video",
+    ],
     horizontal=True,
 )
+
 st.markdown("---")
 
-if ai_mode == "💬 AI Chat":
-  st.title("🤖 AI Assistant")
-  user_msg = st.chat_input("Ask something...")
-  if user_msg:
-    with st.chat_message("user"):
-      st.markdown(user_msg)
-    with st.chat_message("assistant"):
-      response = model.generate_content(user_msg)
-      st.markdown(response.text)
+# ==================== 1. AI CHAT & VOICE ====================
+if ai_mode == "💬 AI Chat & Voice":
+  st.title("🤖 AI Assistant & Voice Chat")
+  st.info("ℹ️ Note: 1 Credit will be deducted for every 10 chats.")
 
-elif ai_mode == "🎥 Minimax Video & Billing Studio":
-  st.title("🎥 Minimax Video Generation & Billing Studio")
+  if "messages" not in st.session_state:
+    st.session_state.messages = []
 
-  pricing_models = get_pricing_models()
-  model_options = {
-      f"[{k}] {v['name']} ({v['rate']} INR)": k
-      for k, v in pricing_models.items()
-  }
-  selected_option = st.selectbox("Select Minimax Model:", list(model_options.keys()))
-  selected_key = model_options[selected_option]
-  selected_model = pricing_models[selected_key]
+  if "chat_session" not in st.session_state:
+    st.session_state.chat_session = model.start_chat(history=[])
 
-  st.info(
-      f"**Model:** {selected_model['name']}  \n**Details:**"
-      f" {selected_model['desc']}  \n**Rate:** {selected_model['rate']} INR"
-  )
-
-  total_amount = 0.0
-  quantity_desc = ""
-
-  if selected_model["type"] == "per_second":
-    seconds = st.number_input(
-        "Enter output video duration (in seconds):",
-        min_value=1.0,
-        step=1.0,
-        value=5.0,
-    )
-    total_amount = seconds * selected_model["rate"]
-    quantity_desc = f"{seconds} seconds"
-
-  elif selected_model["type"] == "fixed_video":
-    count = st.number_input(
-        "Enter number of output videos:", min_value=1, step=1, value=1
-    )
-    total_amount = count * selected_model["rate"]
-    quantity_desc = f"{count} videos"
-
-  elif selected_model["type"] == "per_image":
-    images = st.number_input(
-        "Enter number of images:", min_value=1, step=1, value=1
-    )
-    total_amount = images * selected_model["rate"]
-    quantity_desc = f"{images} images"
-
-  # Inputs for Generation
-  prompt = st.text_input(
-      "Enter Prompt / Instructions:",
-      placeholder="e.g., Cinematic camera movement...",
-  )
-  uploaded_file = st.file_uploader(
-      "Upload Reference Image / Video (Optional for s2v/i2v):",
-      type=["jpg", "jpeg", "png", "mp4"],
-  )
-
-  if uploaded_file:
-    st.write(f"📁 Attached file: {uploaded_file.name}")
-
-  st.markdown("---")
-  st.markdown(f"### **Total Bill Amount: ₹{total_amount:.2f} INR**")
-
-  if st.button("Generate & Process 🚀"):
-    if not prompt.strip():
-      st.warning("Please enter a prompt!")
-    else:
-      required_credits = total_amount / 10  # ₹10 = 1 Credit
-      current_credits = get_user_credits(st.session_state.user_email)
-
-      if current_credits < required_credits:
-        st.error(
-            f"❌ Not enough credits! Required: {required_credits:.1f} Credits,"
-            f" Available: {current_credits} Credits"
-        )
+  for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+      if message["role"] == "user" and message.get("is_audio"):
+        st.audio(message["content"])
       else:
-        with st.spinner(
-            f"⏳ Generating using {selected_model['name']}... Please wait..."
-        ):
+        st.markdown(message["content"])
+
+  st.markdown("### 🎙️ Voice Input")
+  audio_value = st.audio_input("Record your voice prompt:")
+
+  if audio_value is not None:
+    if st.button("🚀 Send Voice Query"):
+      if credits < 0.1:
+        st.error("❌ Not enough credits for chat!")
+      else:
+        audio_bytes = audio_value.getvalue()
+
+        st.session_state.messages.append(
+            {"role": "user", "content": audio_bytes, "is_audio": True}
+        )
+        with st.chat_message("user"):
+          st.audio(audio_bytes)
+
+        with st.chat_message("assistant"):
+          with st.spinner("⏳ AI is listening and thinking..."):
+            try:
+              response = model.generate_content([
+                  {"mime_type": "audio/wav", "data": audio_bytes},
+                  (
+                      "Listen to this audio query and answer accordingly in Pure"
+                      " Malayalam script."
+                  ),
+              ])
+              st.markdown(response.text)
+              st.session_state.messages.append({
+                  "role": "assistant",
+                  "content": response.text,
+                  "is_audio": False,
+              })
+              deduct_credits(current_user, 0.1)
+            except Exception as e:
+              st.error(f"Error processing audio: {e}")
+
+  prompt = st.chat_input("Ask AI anything...")
+  if prompt:
+    if credits < 0.1:
+      st.error("❌ Not enough credits for chat!")
+    else:
+      st.session_state.messages.append(
+          {"role": "user", "content": prompt, "is_audio": False}
+      )
+      with st.chat_message("user"):
+        st.markdown(prompt)
+
+      with st.chat_message("assistant"):
+        with st.spinner("⏳ AI is thinking..."):
           try:
-            input_data = {"prompt": prompt.strip()}
-            if uploaded_file:
-              with tempfile.NamedTemporaryFile(
-                  delete=False, suffix=f".{uploaded_file.name.split('.')[-1]}"
-              ) as tmp:
-                tmp.write(uploaded_file.getvalue())
-                tmp_path = tmp.name
-              with open(tmp_path, "rb") as f:
-                input_data["first_frame_image"] = (
-                    f  # അല്ലെങ്കിൽ appropriate input field
-                )
-
-            # Replicate API call
-            output = replicate.run(
-                selected_model["replicate_id"], input=input_data
-            )
-            output_url = (
-                str(output[0]) if isinstance(output, list) else str(output)
-            )
-
-            # Deduct Credits
-            deduct_credits(st.session_state.user_email, required_credits)
-
-            st.success("✅ Generated Successfully!")
-            if "image" in selected_model["name"].lower():
-              st.image(output_url, caption="Generated Output")
-            else:
-              st.video(output_url)
-
-            # Print Invoice Summary
-            st.markdown("---")
-            st.markdown("### 🧾 KPSPOINT AI STUDIO - INVOICE")
-            st.markdown(f"**Model Name:** {selected_model['name']}")
-            st.markdown(f"**Details:** {selected_model['desc']}")
-            st.markdown(f"**Quantity:** {quantity_desc}")
-            st.markdown(f"**Rate:** {selected_model['rate']} INR")
-            st.markdown(f"**Total Amount Paid:** ₹{total_amount:.2f} INR")
-            st.markdown("=" * 40)
-            st.success("Thank you for choosing KPSPOINT AI Studio!")
-
+            response = st.session_state.chat_session.send_message(prompt)
+            st.markdown(response.text)
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": response.text,
+                "is_audio": False,
+            })
+            deduct_credits(current_user, 0.1)
           except Exception as e:
-            st.error(f"Generation Error: {e}")
+            st.error(f"Error: {e}")
+
+# ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
+elif ai_mode == "🎨 Replicate Text-to-Image":
+  st.title("🎨 Replicate Text-to-Image Generator")
+  st.write("Generate high-quality images using advanced models")
+
+  image_model_choice = st.selectbox(
+      "Select Image Model & Quality:",
+      (
+          "⚡ FLUX Schnell (1 Credit - ₹10)",
+          "🔥 FLUX 1.1 Pro (1 Credit - ₹10)",
+          "🎨 Ideogram v3 Quality (2 Credits - ₹20)",
+      ),
+  )
+
+  img_prompt = st.text_input(
+      "Enter image prompt:", placeholder="e.g., Cyberpunk futuristic city"
+  )
+
+  if "Schnell" in image_model_choice:
+    model_id = "black-forest-labs/flux-schnell"
+    image_cost = 1
+  elif "Pro" in image_model_choice:
+    model_id = "black-forest-labs/flux-1.1-pro"
+    image_cost = 1
+  else:
+    model_id = "ideogram-ai/ideogram-v3-quality"
+    image_cost = 2
+
+  st.write(f"💰 **Cost:** {image_cost} Credit(s)")
+
+  if st.button("Generate Image 🖼️", key="btn_gen_img"):
+    if not img_prompt.strip():
+      st.warning("Please enter a prompt!")
+    elif credits < image_cost:
+      st.error(f"❌ You need at least {image_cost} credit(s)!")
+    else:
+      with st.spinner("⏳ Generating image..."):
+        try:
+          output = replicate.run(
+              model_id,
+              input={"prompt": img_prompt.strip()},
+          )
+          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
+          image_url = str(output[0]) if isinstance(output, list) else str(output)
+
+          st.image(image_url, caption="Generated Image")
+          deduct_credits(current_user, image_cost)
+          st.success(f"✅ Image generated & {image_cost} credit(s) deducted!")
+        except Exception as e:
+          st.error(f"Error: {e}")
+
+# ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
+elif ai_mode == "🎥 Replicate Image-to-Video":
+  st.title("🎥 Replicate Image-to-Video Generator")
+  st.write("Generate cinematic videos using MiniMax AI")
+
+  video_duration = st.slider(
+      "Select Video Duration (Seconds):", min_value=5, max_value=60, value=5
+  )
+  required_credits = video_duration * 3
+
+  st.write(
+      f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})"
+  )
+
+  uploaded_image = st.file_uploader(
+      "Upload Source Image:", type=["jpg", "jpeg", "png"]
+  )
+  if uploaded_image is not None:
+    st.image(uploaded_image, caption="Uploaded Image", width=300)
+
+  video_prompt = st.text_input(
+      "Enter video prompt/instructions:",
+      placeholder="e.g., Cinematic camera movement, high quality...",
+  )
+
+  if st.button("Generate Video 🎬", key="btn_i2v"):
+    if uploaded_image is None:
+      st.warning("Please upload an image first!")
+    elif not video_prompt.strip():
+      st.warning("Please enter a prompt!")
+    elif credits < required_credits:
+      st.error(f"❌ You need at least {required_credits} credits!")
+    else:
+      with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
+        try:
+          with tempfile.NamedTemporaryFile(
+              delete=False, suffix=".jpg"
+          ) as tmp_file:
+            tmp_file.write(uploaded_image.getvalue())
+            tmp_file_path = tmp_file.name
+
+          with open(tmp_file_path, "rb") as image_file:
+            inputs = {
+                "prompt": video_prompt.strip(),
+                "first_frame_image": image_file,
+                "prompt_optimizer": True,
+            }
+
+            output = replicate.run("minimax/video-01", input=inputs)
+
+          os.unlink(tmp_file_path)
+
+          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
+          video_url = str(output[0]) if isinstance(output, list) else str(output)
+
+          st.video(video_url)
+          deduct_credits(current_user, required_credits)
+          st.success(
+              f"✅ Video generated & {required_credits} credits deducted!"
+          )
+        except Exception as e:
+          st.error(f"Error: {e}")
