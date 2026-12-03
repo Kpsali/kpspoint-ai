@@ -433,32 +433,25 @@ if ai_mode == "💬 AI Chat & Voice":
 
   prompt = st.chat_input("Ask AI anything...")
 
-  # Handle Voice Input conversion if available
   voice_prompt = ""
   if audio_file is not None:
-    with st.spinner("🎧 Transcribing voice..."):
+    with st.spinner("🎧 Processing voice..."):
       try:
         audio_bytes = audio_file.read()
-        # Save temp audio file
-        with tempfile.NamedTemporaryFile(
-            delete=False, suffix=".wav"
-        ) as tmp_audio:
-          tmp_audio.write(audio_bytes)
-          tmp_audio_path = tmp_audio.name
-
-        # Using Gemini to transcribe/answer audio directly
-        audio_ref = genai.upload_file(tmp_audio_path)
+        audio_part = {
+            "mime_type": "audio/wav",
+            "data": audio_bytes,
+        }
         voice_response = model.generate_content([
-            audio_ref,
+            audio_part,
             (
                 "Listen to this audio and reply or answer the user query in the"
                 " same language."
             ),
         ])
         voice_prompt = voice_response.text
-        os.unlink(tmp_audio_path)
       except Exception as e:
-        st.error(f"Voice Transcription Error: {e}")
+        st.error(f"Voice Processing Error: {e}")
 
   # Final active prompt selection
   active_prompt = prompt if prompt else voice_prompt
