@@ -115,7 +115,6 @@ def deduct_credits(email, amount):
   current_credits = get_user_credits(email)
   if current_credits is None:
     return 0
-  # ഫ്ലോട്ട് വാല്യൂ വരാതിരിക്കാൻ int() നിർബന്ധമായും ഉപയോഗിക്കുന്നു
   new_credits = int(current_credits - int(amount))
   supabase.table("subscriptions").update({"credits": new_credits}).eq(
       "email", email
@@ -136,10 +135,6 @@ if "order_id" in query_params and "email" in query_params:
   try:
     app_id = st.secrets["CASHFREE_APP_ID"]
     secret_key = st.secrets["CASHFREE_SECRET_KEY"]
-
-    # Check environment (Production or Sandbox)
-    # If using production, use 'https://api.cashfree.com/pg/orders/'
-    # If using sandbox, use 'https://sandbox.cashfree.com/pg/orders/'
     url_cf_verify = f"https://api.cashfree.com/pg/orders/{return_order_id}"
 
     headers = {
@@ -154,8 +149,6 @@ if "order_id" in query_params and "email" in query_params:
       order_data = response.json()
       if order_data.get("order_status") == "PAID":
         st.session_state.user_email = return_email
-
-        # Safe conversion to float and then to int to avoid errors
         raw_amount = order_data.get("order_amount", 100)
         paid_amount = float(raw_amount) if raw_amount else 100.0
         added_credits = int(paid_amount)  # ₹1 = 1 Credit
@@ -163,24 +156,18 @@ if "order_id" in query_params and "email" in query_params:
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
           new_credits = int(current_credits) + added_credits
-
-          # Update credits in Supabase
           supabase.table("subscriptions").update({"credits": new_credits}).eq(
               "email", return_email
           ).execute()
-
           st.success(
               f"🎉 Payment Successful! {added_credits} Credits added to your"
               " account."
           )
           st.query_params.clear()
           st.rerun()
-      else:
-        st.warning(f"Payment status is: {order_data.get('order_status')}")
-    else:
-      st.error(f"Cashfree Verification Failed: {response.text}")
   except Exception as e:
     st.error(f"Payment verification error: {e}")
+
 
 # --- Sidebar UI ---
 with st.sidebar:
@@ -208,7 +195,10 @@ with st.sidebar:
 
     st.markdown("---")
     st.subheader("💳 Recharge Credits (Cashfree)")
-    st.write("**Rate:** ₹1 = 1 Credit (Minimum ₹100)")
+    st.write(
+        "**Rate:** ₹1 = 1 Credit (Minimum ₹100)\n*Supports UPI, Cards, Net"
+        " Banking & International Cards*"
+    )
 
     custom_amount = st.number_input(
         "Enter amount in INR (Min ₹100):",
@@ -252,7 +242,6 @@ with st.sidebar:
                     f"{app_url}/?order_id={order_id}&email={user_email}"
                 )
             },
-            "settings": {"payment_methods": None},
         }
 
         response = requests.post(url_cf, json=payload, headers=headers)
@@ -271,7 +260,7 @@ with st.sidebar:
             st.markdown(
                 f"👉 <a href='{payment_link}' target='_blank'"
                 f" style='color: #4F8BF9; font-size: 18px; font-weight:"
-                f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
+                f" bold;'>Click here to Pay ₹{custom_amount} via UPI / Cards / Net Banking 🚀</a>",
                 unsafe_allow_html=True,
             )
           else:
@@ -327,7 +316,7 @@ ai_mode = st.radio(
     [
         "💬 AI Chat & Voice",
         "🎨 Replicate Text-to-Image",
-        "🎥 Replicate Image-to-Video",
+        "🎥 MiniMax / Hailuo Video Studio",
     ],
     horizontal=True,
 )
@@ -351,42 +340,6 @@ if ai_mode == "💬 AI Chat & Voice":
         st.audio(message["content"])
       else:
         st.markdown(message["content"])
-
-  st.markdown("### 🎙️ Voice Input")
-  audio_value = st.audio_input("Record your voice prompt:")
-
-  if audio_value is not None:
-    if st.button("🚀 Send Voice Query"):
-      if credits < 1:
-        st.error("❌ Not enough credits for chat!")
-      else:
-        audio_bytes = audio_value.getvalue()
-
-        st.session_state.messages.append(
-            {"role": "user", "content": audio_bytes, "is_audio": True}
-        )
-        with st.chat_message("user"):
-          st.audio(audio_bytes)
-
-        with st.chat_message("assistant"):
-          with st.spinner("⏳ AI is listening and thinking..."):
-            try:
-              response = model.generate_content([
-                  {"mime_type": "audio/wav", "data": audio_bytes},
-                  (
-                      "Listen to this audio query and answer accordingly in the"
-                      " user's language."
-                  ),
-              ])
-              st.markdown(response.text)
-              st.session_state.messages.append({
-                  "role": "assistant",
-                  "content": response.text,
-                  "is_audio": False,
-              })
-              deduct_credits(current_user, 1)
-            except Exception as e:
-              st.error(f"Error processing audio: {e}")
 
   prompt = st.chat_input("Ask AI anything...")
   if prompt:
@@ -424,6 +377,7 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
           "⚡ FLUX Schnell (10 Credits - ₹10)",
           "🔥 FLUX 1.1 Pro (10 Credits - ₹10)",
           "🎨 Ideogram v3 Quality (20 Credits - ₹20)",
+          "🖼️ MiniMax Image-01 (2 Credits - ₹2)",
       ),
   )
 
@@ -437,9 +391,12 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
   elif "Pro" in image_model_choice:
     model_id = "black-forest-labs/flux-1.1-pro"
     image_cost = 10
-  else:
+  elif "Ideogram" in image_model_choice:
     model_id = "ideogram-ai/ideogram-v3-quality"
     image_cost = 20
+  else:
+    model_id = "minimax/image-01"
+    image_cost = 2
 
   st.write(f"💰 **Cost:** {image_cost} Credit(s)")
 
@@ -463,68 +420,246 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
         except Exception as e:
           st.error(f"Error: {e}")
 
-# ==================== 3. REPLICATE IMAGE-TO-VIDEO ====================
-elif ai_mode == "🎥 Replicate Image-to-Video":
-  st.title("🎥 Replicate Image-to-Video Generator")
-  st.write("Generate cinematic videos using MiniMax AI")
-
-  video_duration = int(
-      st.slider(
-          "Select Video Duration (Seconds):",
-          min_value=5,
-          max_value=60,
-          value=5,
-          step=1,
-      )
+# ==================== 3. MINIMAX / HAILUO VIDEO STUDIO ====================
+elif ai_mode == "🎥 MiniMax / Hailuo Video Studio":
+  st.title("🎥 MiniMax & Hailuo Video Studio")
+  st.write(
+      "Generate cinematic videos with advanced models and precise pricing."
   )
-  required_credits = video_duration * 10
 
-  st.write(f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits})")
+  pricing_data = {
+      "MiniMax H3-Lite (480P)": {
+          "ref": "minimax/h3-lite",
+          "type": "video",
+          "rate": 4.00,
+          "resolution": "480P",
+      },
+      "MiniMax H3-Lite (768P)": {
+          "ref": "minimax/h3-lite",
+          "type": "video",
+          "rate": 3.60,
+          "resolution": "768P",
+      },
+      "MiniMax H3-Highspeed (768P)": {
+          "ref": "minimax/h3-highspeed",
+          "type": "video",
+          "rate": 5.50,
+          "resolution": "768P",
+      },
+      "MiniMax H3 (768P)": {
+          "ref": "minimax/h3",
+          "type": "video",
+          "rate": 12.00,
+          "resolution": "768P",
+      },
+      "MiniMax 2K Output": {
+          "ref": "minimax/video-01",
+          "type": "video",
+          "rate": 20.00,
+          "resolution": "2K",
+      },
+      "Hailuo-2.3-Fast (768P - Option 1)": {
+          "ref": "minimax/hailuo-2.3-fast",
+          "type": "video",
+          "rate": 6.25,
+          "resolution": "768P",
+      },
+      "Hailuo-2.3-Fast (768P - Option 2)": {
+          "ref": "minimax/hailuo-2.3-fast",
+          "type": "video",
+          "rate": 10.40,
+          "resolution": "768P",
+      },
+      "Hailuo-2.3-Fast (1080P)": {
+          "ref": "minimax/hailuo-2.3-fast",
+          "type": "video",
+          "rate": 6.45,
+          "resolution": "1080P",
+      },
+      "Hailuo-2.3 (768P - Option 1)": {
+          "ref": "minimax/hailuo-2.3",
+          "type": "video",
+          "rate": 6.35,
+          "resolution": "768P",
+      },
+      "Hailuo-2.3 (768P - Option 2)": {
+          "ref": "minimax/hailuo-2.3",
+          "type": "video",
+          "rate": 10.62,
+          "resolution": "768P",
+      },
+      "Hailuo-2.3 (1080P)": {
+          "ref": "minimax/hailuo-2.3",
+          "type": "video",
+          "rate": 6.55,
+          "resolution": "1080P",
+      },
+      "Hailuo-02-Fast (512P - Option 1)": {
+          "ref": "minimax/hailuo-02-fast",
+          "type": "video",
+          "rate": 6.15,
+          "resolution": "512P",
+      },
+      "Hailuo-02-Fast (512P - Option 2)": {
+          "ref": "minimax/hailuo-02-fast",
+          "type": "video",
+          "rate": 10.21,
+          "resolution": "512P",
+      },
+      "Hailuo-02 (512P - Option 1)": {
+          "ref": "minimax/hailuo-02",
+          "type": "video",
+          "rate": 6.16,
+          "resolution": "512P",
+      },
+      "Hailuo-02 (512P - Option 2)": {
+          "ref": "minimax/hailuo-02",
+          "type": "video",
+          "rate": 10.21,
+          "resolution": "512P",
+      },
+      "Hailuo-02 (768P - Option 1)": {
+          "ref": "minimax/hailuo-02",
+          "type": "video",
+          "rate": 6.33,
+          "resolution": "768P",
+      },
+      "Hailuo-02 (768P - Option 2)": {
+          "ref": "minimax/hailuo-02",
+          "type": "video",
+          "rate": 10.53,
+          "resolution": "768P",
+      },
+      "Hailuo-02 (1080P)": {
+          "ref": "minimax/hailuo-02",
+          "type": "video",
+          "rate": 6.57,
+          "resolution": "1080P",
+      },
+      "MiniMax Video-01-Director (Fixed)": {
+          "ref": "minimax/video-01-director",
+          "type": "fixed",
+          "rate": 58.00,
+          "resolution": "Standard",
+      },
+      "MiniMax Video-01-Live (Fixed)": {
+          "ref": "minimax/video-01-live",
+          "type": "fixed",
+          "rate": 58.00,
+          "resolution": "Standard",
+      },
+      "MiniMax Video-01 T2V (Fixed)": {
+          "ref": "minimax/video-01",
+          "type": "fixed",
+          "rate": 58.00,
+          "resolution": "T2V",
+      },
+      "MiniMax Video-01 S2V (Fixed)": {
+          "ref": "minimax/video-01",
+          "type": "fixed",
+          "rate": 58.00,
+          "resolution": "S2V",
+      },
+  }
+
+  selected_model = st.selectbox(
+      "Select AI Model & Resolution:", list(pricing_data.keys())
+  )
+  model_info = pricing_data[selected_model]
+
+  st.info(
+      f"ℹ️ Model: `{selected_model}` | Resolution:"
+      f" **{model_info['resolution']}** | Rate: ₹{model_info['rate']}"
+  )
 
   uploaded_image = st.file_uploader(
-      "Upload Source Image:", type=["jpg", "jpeg", "png"]
+      "Upload Source Image (Optional for S2V/Image-to-Video):",
+      type=["jpg", "jpeg", "png"],
   )
   if uploaded_image is not None:
-    st.image(uploaded_image, caption="Uploaded Image", width=300)
+    st.image(uploaded_image, caption="Uploaded Source Image", width=300)
 
-  video_prompt = st.text_input(
+  video_prompt = st.text_area(
       "Enter video prompt/instructions:",
       placeholder="e.g., Cinematic camera movement, high quality...",
   )
 
-  if st.button("Generate Video 🎬", key="btn_i2v"):
-    if uploaded_image is None:
-      st.warning("Please upload an image first!")
-    elif not video_prompt.strip():
+  total_cost = 0
+  duration = 5
+  count = 1
+
+  if model_info["type"] == "video":
+    st.write(f"💰 **Rate:** ₹{model_info['rate']} per second of output video")
+    duration = int(
+        st.number_input(
+            "Select Video Duration (Seconds):",
+            min_value=1,
+            max_value=60,
+            value=5,
+            step=1,
+        )
+    )
+    total_cost = int(duration * model_info["rate"])
+
+  elif model_info["type"] == "fixed":
+    st.write(f"💰 **Rate:** Fixed ₹{model_info['rate']} per output video")
+    count = int(
+        st.number_input(
+            "Select Number of Outputs:",
+            min_value=1,
+            max_value=10,
+            value=1,
+            step=1,
+        )
+    )
+    total_cost = int(count * model_info["rate"])
+
+  st.markdown("---")
+  st.subheader(f"💳 Total Cost: ₹{total_cost} Credits")
+
+  if st.button("Generate Video 🎬", key="btn_video_gen"):
+    if not video_prompt.strip():
       st.warning("Please enter a prompt!")
-    elif credits < required_credits:
-      st.error(f"❌ You need at least {required_credits} credits!")
+    elif credits < total_cost:
+      st.error(
+          f"❌ You need at least {total_cost} credits! Your current balance is"
+          f" {credits} credits."
+      )
     else:
-      with st.spinner("⏳ Generating video via MiniMax... Please wait..."):
+      with st.spinner(
+          "⏳ Generating video via Replicate API... Please wait..."
+      ):
         try:
-          with tempfile.NamedTemporaryFile(
-              delete=False, suffix=".jpg"
-          ) as tmp_file:
-            tmp_file.write(uploaded_image.getvalue())
-            tmp_file_path = tmp_file.name
+          inputs = {
+              "prompt": video_prompt.strip(),
+              "prompt_optimizer": True,
+          }
 
-          with open(tmp_file_path, "rb") as image_file:
-            inputs = {
-                "prompt": video_prompt.strip(),
-                "first_frame_image": image_file,
-                "prompt_optimizer": True,
-            }
+          if model_info["type"] == "video":
+            inputs["duration"] = int(duration)
+            inputs["resolution"] = model_info["resolution"]
 
-            output = replicate.run("minimax/video-01", input=inputs)
+          if uploaded_image is not None:
+            with tempfile.NamedTemporaryFile(
+                delete=False, suffix=".jpg"
+            ) as tmp_file:
+              tmp_file.write(uploaded_image.getvalue())
+              tmp_file_path = tmp_file.name
 
-          os.unlink(tmp_file_path)
+            with open(tmp_file_path, "rb") as image_file:
+              inputs["first_frame_image"] = image_file
+              output = replicate.run(model_info["ref"], input=inputs)
+            os.unlink(tmp_file_path)
+          else:
+            output = replicate.run(model_info["ref"], input=inputs)
+
+          deduct_credits(current_user, total_cost)
 
           video_url = str(output[0]) if isinstance(output, list) else str(output)
-
           st.video(video_url)
-          deduct_credits(current_user, required_credits)
           st.success(
-              f"✅ Video generated & {required_credits} credits deducted!"
+              f"✅ Video generated & {total_cost} credits deducted successfully!"
           )
+
         except Exception as e:
-          st.error(f"Error: {e}")
+          st.error(f"Replicate API Error: {e}")
