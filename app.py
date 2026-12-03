@@ -430,33 +430,34 @@ if ai_mode == "💬 AI Chat & Voice":
       "Upload an Image to ask AI:", type=["jpg", "png", "jpeg"]
   )
 
-  # Using a form for chat input to prevent auto-rerun/re-submission bugs
-  with st.form(key="chat_form", clear_on_submit=True):
-    prompt = st.text_input("Ask AI anything...")
-    submit_chat = st.form_submit_button("Send 🚀")
+  # Using standard chat input so it stays at the bottom nicely
+  prompt = st.chat_input("Ask AI anything...")
 
   voice_prompt = ""
   if audio_file is not None:
-    with st.spinner("🎧 Processing voice..."):
-      try:
-        audio_bytes = audio_file.read()
-        audio_part = {
-            "mime_type": "audio/wav",
-            "data": audio_bytes,
-        }
-        voice_response = model.generate_content([
-            audio_part,
-            (
-                "Listen to this audio and reply or answer the user query in the"
-                " same language."
-            ),
-        ])
-        voice_prompt = voice_response.text
-      except Exception as e:
-        st.error(f"Voice Processing Error: {e}")
+    # Use session state to process audio only once to prevent rerun bugs
+    if "last_audio" != audio_file:
+      st.session_state.last_audio = audio_file
+      with st.spinner("🎧 Processing voice..."):
+        try:
+          audio_bytes = audio_file.read()
+          audio_part = {
+              "mime_type": "audio/wav",
+              "data": audio_bytes,
+          }
+          voice_response = model.generate_content([
+              audio_part,
+              (
+                  "Listen to this audio and reply or answer the user query in"
+                  " the same language."
+              ),
+          ])
+          voice_prompt = voice_response.text
+        except Exception as e:
+          st.error(f"Voice Processing Error: {e}")
 
   # Final active prompt selection
-  active_prompt = prompt if (submit_chat and prompt) else voice_prompt
+  active_prompt = prompt if prompt else voice_prompt
 
   if active_prompt or uploaded_chat_img:
     if credits < 1:
@@ -499,6 +500,7 @@ if ai_mode == "💬 AI Chat & Voice":
                 {"role": "assistant", "content": response.text, "image": None}
             )
             deduct_credits(current_user, 1)
+            st.rerun()  # Rerun to clear chat input properly
           except Exception as e:
             st.error(f"Error: {e}")
 # ==================== 2. fal.ai VIDEO STUDIO ====================
