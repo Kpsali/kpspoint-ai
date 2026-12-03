@@ -103,7 +103,6 @@ def get_user_credits(email):
     if response.data:
       return response.data[0]["credits"]
     else:
-      # പുതിയ യൂസർക്ക് ആദ്യമായി നൽകുന്ന ഫ്രീ ക്രെഡിറ്റ് 100
       supabase.table("subscriptions").insert(
           {"email": email, "credits": 100}
       ).execute()
@@ -152,7 +151,7 @@ if "order_id" in query_params and "email" in query_params:
       if order_data.get("order_status") == "PAID":
         st.session_state.user_email = return_email
         paid_amount = float(order_data.get("order_amount", 100))
-        added_credits = int(paid_amount)  # ₹1 = 1 Credit (100 INR = 100 Credits)
+        added_credits = int(paid_amount)
 
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
@@ -328,7 +327,6 @@ if ai_mode == "💬 AI Chat & Voice":
 elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
   st.title("🎬 MiniMax & Hailuo Video / Image Studio")
 
-  # മോഡലുകളുടെ ലിസ്റ്റും നിരക്കും Replicate Ref ഉം
   pricing_data = {
       "MiniMax/H3-Lite (480P)": {
           "type": "video",
@@ -408,25 +406,34 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
 
   if model_info["type"] == "video":
     st.info(f"നിരക്ക്: ₹{model_info['rate']} / സെക്കൻഡ്")
-    duration = st.number_input(
-        "വീഡിയോയുടെ ദൈർഘ്യം (സെക്കൻഡിൽ):",
-        min_value=1,
-        max_value=300,
-        value=5,
+    duration = int(
+        st.number_input(
+            "വീഡിയോയുടെ ദൈർഘ്യം (സെക്കൻഡിൽ):",
+            min_value=1,
+            max_value=300,
+            value=5,
+            step=1,
+        )
     )
     total_cost = duration * model_info["rate"]
 
   elif model_info["type"] == "image":
     st.info(f"നിരക്ക്: ₹{model_info['rate']} / ഇമേജ്")
-    count = st.number_input(
-        "ആവശ്യമായ ചിത്രങ്ങളുടെ എണ്ണം:", min_value=1, max_value=50, value=1
+    count = int(
+        st.number_input(
+            "ആവശ്യമായ ചിത്രങ്ങളുടെ എണ്ണം:",
+            min_value=1,
+            max_value=50,
+            value=1,
+            step=1,
+        )
     )
     total_cost = count * model_info["rate"]
 
   elif model_info["type"] == "fixed":
     st.info(f"നിരക്ക്: ഫിക്സഡ് നിരക്ക് ₹{model_info['rate']} / ഔട്ട്പുട്ട്")
-    count = st.number_input(
-        "എണ്ണം:", min_value=1, max_value=10, value=1
+    count = int(
+        st.number_input("എണ്ണം:", min_value=1, max_value=10, value=1, step=1)
     )
     total_cost = count * model_info["rate"]
 
@@ -446,21 +453,19 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
           "⏳ Replicate API വഴി AI ഔട്ട്പുട്ട് ജനറേറ്റ് ചെയ്യുന്നു..."
       ):
         try:
-          # Replicate API Call
+          # Replicate API Call with Integer Conversion
           input_data = {"prompt": prompt.strip()}
           if model_info["type"] == "video":
-            input_data["duration"] = duration
+            input_data["duration"] = int(duration)
 
           output = replicate.run(model_info["ref"], input=input_data)
 
-          # Credits കുറയ്ക്കുക (₹ = Credits)
           deduct_credits(current_user, total_cost)
           st.success(
               f"✅ വിജയകരമായി ജനറേറ്റ് ചെയ്തു! ₹{total_cost:.2f} അക്കൗണ്ടിൽ"
               " നിന്ന് ഡെഡക്റ്റ് ചെയ്തു."
           )
 
-          # ഔട്ട്പുട്ട് കാണിക്കുക
           output_url = (
               str(output[0]) if isinstance(output, list) else str(output)
           )
