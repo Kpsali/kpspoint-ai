@@ -4,7 +4,6 @@ import tempfile
 import time
 import google.generativeai as genai
 from PIL import Image
-import qrcode
 import replicate
 import requests
 import streamlit as st
@@ -23,7 +22,6 @@ st.markdown(
             background-color: #0e1117;
             color: #ffffff;
         }
-        /* സ്റ്റ്രീംലിറ്റ് ഡിഫോൾട്ട് ഫൂട്ടർ മാത്രം ഹൈഡ് ചെയ്യുന്നു */
         #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
 
@@ -79,13 +77,12 @@ url: str = st.secrets["SUPABASE_URL"]
 key: str = st.secrets["SUPABASE_KEY"]
 supabase: Client = create_client(url, key)
 
-# --- SYSTEM INSTRUCTION FOR PURE MALAYALAM ---
+# --- SYSTEM INSTRUCTION FOR MULTILINGUAL SUPPORT ---
 SYSTEM_INSTRUCTION = """
 You are the AI assistant for KPSPOINT AI Studio. 
 Rules:
-1. Always reply in Pure Malayalam script (മലയാളം ലിപിയിൽ മാത്രം) if the user asks in Malayalam or Manglish.
-2. If asked in English, reply in English.
-3. Be helpful, precise, and polite.
+1. Reply in the same language or script that the user uses to ask the question (e.g., if asked in Malayalam, reply in Malayalam; if asked in English, reply in English; if asked in Manglish, reply accordingly).
+2. Be helpful, precise, and polite.
 """
 
 model = genai.GenerativeModel(
@@ -103,12 +100,12 @@ def get_user_credits(email):
         .execute()
     )
     if response.data:
-      return response.data[0]["credits"]
+      return int(response.data[0]["credits"])
     else:
       supabase.table("subscriptions").insert(
-          {"email": email, "credits": 10}
+          {"email": email, "credits": 100}
       ).execute()
-      return 10
+      return 100
   except Exception as e:
     st.error(f"Database Error: {e}")
     return None
@@ -118,7 +115,8 @@ def deduct_credits(email, amount):
   current_credits = get_user_credits(email)
   if current_credits is None:
     return 0
-  new_credits = current_credits - amount
+  # ഫ്ലോട്ട് വാല്യൂ വരാതിരിക്കാൻ int() നിർബന്ധമായും ഉപയോഗിക്കുന്നു
+  new_credits = int(current_credits - int(amount))
   supabase.table("subscriptions").update({"credits": new_credits}).eq(
       "email", email
   ).execute()
@@ -153,11 +151,11 @@ if "order_id" in query_params and "email" in query_params:
       if order_data.get("order_status") == "PAID":
         st.session_state.user_email = return_email
         paid_amount = float(order_data.get("order_amount", 100))
-        added_credits = int(paid_amount / 10)  # ₹10 = 1 Credit
+        added_credits = int(paid_amount)  # ₹1 = 1 Credit (Integer ആയി മാറ്റി)
 
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
-          new_credits = current_credits + added_credits
+          new_credits = int(current_credits + added_credits)
           supabase.table("subscriptions").update({"credits": new_credits}).eq(
               "email", return_email
           ).execute()
@@ -197,16 +195,15 @@ with st.sidebar:
 
     st.markdown("---")
     st.subheader("💳 Recharge Credits (Cashfree)")
-    st.write("**Rate:** ₹10 = 1 Credit (Minimum ₹100)")
+    st.write("**Rate:** ₹1 = 1 Credit (Minimum ₹100)")
 
-    # Custom amount input for user
     custom_amount = st.number_input(
         "Enter amount in INR (Min ₹100):",
         min_value=100.0,
         step=10.0,
         value=100.0,
     )
-    calculated_credits = int(custom_amount / 10)
+    calculated_credits = int(custom_amount)
     st.info(f"🎁 You will get: **{calculated_credits} Credits**")
 
     if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
@@ -242,11 +239,12 @@ with st.sidebar:
                     f"{app_url}/?order_id={order_id}&email={user_email}"
                 )
             },
+            "settings": {"payment_methods": None},
         }
 
         response = requests.post(url_cf, json=payload, headers=headers)
 
-        if response.status_code == 200 or response.status_code == 201:
+        if response.status_code in [200, 201]:
           res_data = response.json()
           payment_link = res_data.get("payment_link") or res_data.get("link_url")
 
@@ -275,6 +273,13 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("#### 🌍 International Users")
     st.link_button("Pay via PayPal 💵", "https://paypal.me/kpyard")
+
+    if st.button("Sign Out 🚪"):
+      st.session_state.user_email = ""
+      st.session_state.messages = []
+      if "chat_session" in st.session_state:
+        del st.session_state.chat_session
+      st.rerun()
 
 # --- Main App UI ---
 current_user = st.session_state.user_email
@@ -319,7 +324,7 @@ st.markdown("---")
 # ==================== 1. AI CHAT & VOICE ====================
 if ai_mode == "💬 AI Chat & Voice":
   st.title("🤖 AI Assistant & Voice Chat")
-  st.info("ℹ️ Note: 1 Credit will be deducted for every 10 chats.")
+  st.info("ℹ️ Note: 1 Credit will be deducted for every chat.")
 
   if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -339,7 +344,7 @@ if ai_mode == "💬 AI Chat & Voice":
 
   if audio_value is not None:
     if st.button("🚀 Send Voice Query"):
-      if credits < 0.1:
+      if credits < 1:
         st.error("❌ Not enough credits for chat!")
       else:
         audio_bytes = audio_value.getvalue()
@@ -356,8 +361,8 @@ if ai_mode == "💬 AI Chat & Voice":
               response = model.generate_content([
                   {"mime_type": "audio/wav", "data": audio_bytes},
                   (
-                      "Listen to this audio query and answer accordingly in Pure"
-                      " Malayalam script."
+                      "Listen to this audio query and answer accordingly in the"
+                      " user's language."
                   ),
               ])
               st.markdown(response.text)
@@ -366,13 +371,13 @@ if ai_mode == "💬 AI Chat & Voice":
                   "content": response.text,
                   "is_audio": False,
               })
-              deduct_credits(current_user, 0.1)
+              deduct_credits(current_user, 1)
             except Exception as e:
               st.error(f"Error processing audio: {e}")
 
   prompt = st.chat_input("Ask AI anything...")
   if prompt:
-    if credits < 0.1:
+    if credits < 1:
       st.error("❌ Not enough credits for chat!")
     else:
       st.session_state.messages.append(
@@ -391,7 +396,7 @@ if ai_mode == "💬 AI Chat & Voice":
                 "content": response.text,
                 "is_audio": False,
             })
-            deduct_credits(current_user, 0.1)
+            deduct_credits(current_user, 1)
           except Exception as e:
             st.error(f"Error: {e}")
 
@@ -403,9 +408,9 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
   image_model_choice = st.selectbox(
       "Select Image Model & Quality:",
       (
-          "⚡ FLUX Schnell (1 Credit - ₹10)",
-          "🔥 FLUX 1.1 Pro (1 Credit - ₹10)",
-          "🎨 Ideogram v3 Quality (2 Credits - ₹20)",
+          "⚡ FLUX Schnell (10 Credits - ₹10)",
+          "🔥 FLUX 1.1 Pro (10 Credits - ₹10)",
+          "🎨 Ideogram v3 Quality (20 Credits - ₹20)",
       ),
   )
 
@@ -415,13 +420,13 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
 
   if "Schnell" in image_model_choice:
     model_id = "black-forest-labs/flux-schnell"
-    image_cost = 1
+    image_cost = 10
   elif "Pro" in image_model_choice:
     model_id = "black-forest-labs/flux-1.1-pro"
-    image_cost = 1
+    image_cost = 10
   else:
     model_id = "ideogram-ai/ideogram-v3-quality"
-    image_cost = 2
+    image_cost = 20
 
   st.write(f"💰 **Cost:** {image_cost} Credit(s)")
 
@@ -437,7 +442,6 @@ elif ai_mode == "🎨 Replicate Text-to-Image":
               model_id,
               input={"prompt": img_prompt.strip()},
           )
-          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
           image_url = str(output[0]) if isinstance(output, list) else str(output)
 
           st.image(image_url, caption="Generated Image")
@@ -451,14 +455,18 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
   st.title("🎥 Replicate Image-to-Video Generator")
   st.write("Generate cinematic videos using MiniMax AI")
 
-  video_duration = st.slider(
-      "Select Video Duration (Seconds):", min_value=5, max_value=60, value=5
+  video_duration = int(
+      st.slider(
+          "Select Video Duration (Seconds):",
+          min_value=5,
+          max_value=60,
+          value=5,
+          step=1,
+      )
   )
-  required_credits = video_duration * 3
+  required_credits = video_duration * 10
 
-  st.write(
-      f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits * 10})"
-  )
+  st.write(f"💰 **Total Cost:** {required_credits} Credits (₹{required_credits})")
 
   uploaded_image = st.file_uploader(
       "Upload Source Image:", type=["jpg", "jpeg", "png"]
@@ -498,7 +506,6 @@ elif ai_mode == "🎥 Replicate Image-to-Video":
 
           os.unlink(tmp_file_path)
 
-          # FileOutput പ്രശ്നം ഒഴിവാക്കാൻ സ്ട്രിംഗ് രൂപത്തിലേക്ക് മാറ്റുന്നു
           video_url = str(output[0]) if isinstance(output, list) else str(output)
 
           st.video(video_url)
