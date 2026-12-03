@@ -4,7 +4,6 @@ import tempfile
 import time
 import google.generativeai as genai
 from PIL import Image
-import qrcode
 import replicate
 import requests
 import streamlit as st
@@ -104,10 +103,11 @@ def get_user_credits(email):
     if response.data:
       return response.data[0]["credits"]
     else:
+      # പുതിയ യൂസർക്ക് 100 ഫ്രീ ക്രെഡിറ്റ് (₹100) നൽകുന്നു
       supabase.table("subscriptions").insert(
-          {"email": email, "credits": 500}
-      ).execute()  # Starter credits
-      return 500
+          {"email": email, "credits": 100}
+      ).execute()
+      return 100
   except Exception as e:
     st.error(f"Database Error: {e}")
     return None
@@ -152,7 +152,7 @@ if "order_id" in query_params and "email" in query_params:
       if order_data.get("order_status") == "PAID":
         st.session_state.user_email = return_email
         paid_amount = float(order_data.get("order_amount", 100))
-        added_credits = int(paid_amount)  # 1 INR = 1 Credit
+        added_credits = int(paid_amount)  # ₹1 = 1 Credit (100 INR = 100 Credits)
 
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
@@ -161,8 +161,8 @@ if "order_id" in query_params and "email" in query_params:
               "email", return_email
           ).execute()
           st.success(
-              f"🎉 Payment Successful! {added_credits} Credits added to your"
-              " account."
+              f"🎉 Payment Successful! {added_credits} Credits (₹)"
+              " added to your account."
           )
           st.query_params.clear()
           st.rerun()
@@ -196,12 +196,15 @@ with st.sidebar:
 
     st.markdown("---")
     st.subheader("💳 Add Balance (Cashfree)")
+    st.write("**Rate:** ₹1 = 1 Credit")
+
     custom_amount = st.number_input(
         "Enter amount in INR (Min ₹100):",
         min_value=100.0,
         step=10.0,
         value=100.0,
     )
+    st.info(f"🎁 You will get: **{int(custom_amount)} Credits**")
 
     if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
       try:
@@ -432,7 +435,10 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
 
   if st.button("🚀 ജനറേറ്റ് ചെയ്ത് ഔട്ട്പുട്ട് എടുക്കുക"):
     if credits < total_cost:
-      st.error("❌ നിങ്ങളുടെ അക്കൗണ്ടിൽ ആവശ്യത്തിന് ബാലൻസ് ഇല്ല!")
+      st.error(
+          f"❌ നിങ്ങളുടെ അക്കൗണ്ടിൽ ആവശ്യത്തിന് ബാലൻസ് ഇല്ല! (Available:"
+          f" ₹{credits}, Required: ₹{total_cost})"
+      )
     elif not prompt.strip():
       st.warning("ദയവായി പ്രോംപ്റ്റ് നൽകുക!")
     else:
@@ -447,7 +453,7 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
 
           output = replicate.run(model_info["ref"], input=input_data)
 
-          # Credits കുറയ്ക്കുക
+          # Credits കുറയ്ക്കുക (₹ = Credits)
           deduct_credits(current_user, total_cost)
           st.success(
               f"✅ വിജയകരമായി ജനറേറ്റ് ചെയ്തു! ₹{total_cost:.2f} അക്കൗണ്ടിൽ"
