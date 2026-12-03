@@ -196,78 +196,162 @@ with st.sidebar:
       st.metric("💰 Your Credits", credits)
 
     st.markdown("---")
-    st.subheader("💳 Recharge Credits (Cashfree)")
-    st.write(
-        "**Rate:** ₹1 = 1 Credit (Minimum ₹100)\n*Supports UPI, Cards, Net"
-        " Banking & International Cards*"
+    st.subheader("💳 Recharge Credits")
+
+    payment_gateway = st.radio(
+        "Select Payment Method:", ["Cashfree (INR)", "PayPal (USD/Global)"]
     )
 
-    custom_amount = st.number_input(
-        "Enter amount in INR (Min ₹100):",
-        min_value=100.0,
-        step=10.0,
-        value=100.0,
-    )
-    calculated_credits = int(custom_amount)
-    st.info(f"🎁 You will get: **{calculated_credits} Credits**")
+    if payment_gateway == "Cashfree (INR)":
+      st.write(
+          "**Rate:** ₹1 = 1 Credit (Minimum ₹100)\n*Supports UPI, Cards, Net"
+          " Banking*"
+      )
+      custom_amount = st.number_input(
+          "Enter amount in INR (Min ₹100):",
+          min_value=100.0,
+          step=10.0,
+          value=100.0,
+      )
+      calculated_credits = int(custom_amount)
+      st.info(f"🎁 You will get: **{calculated_credits} Credits**")
 
-    if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
-      try:
-        app_id = st.secrets["CASHFREE_APP_ID"]
-        secret_key = st.secrets["CASHFREE_SECRET_KEY"]
-        url_cf = "https://api.cashfree.com/pg/orders"
+      if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
+        try:
+          app_id = st.secrets["CASHFREE_APP_ID"]
+          secret_key = st.secrets["CASHFREE_SECRET_KEY"]
+          url_cf = "https://api.cashfree.com/pg/orders"
 
-        headers = {
-            "accept": "application/json",
-            "content-type": "application/json",
-            "x-client-id": app_id,
-            "x-client-secret": secret_key,
-            "x-api-version": "2023-08-01",
-        }
+          headers = {
+              "accept": "application/json",
+              "content-type": "application/json",
+              "x-client-id": app_id,
+              "x-client-secret": secret_key,
+              "x-api-version": "2023-08-01",
+          }
 
-        order_id = f"order_{int(time.time())}"
-        app_url = "https://kpspoint-ai.streamlit.app"
+          order_id = f"order_{int(time.time())}"
+          app_url = "https://kpspoint-ai.streamlit.app"
 
-        payload = {
-            "order_id": order_id,
-            "order_amount": float(custom_amount),
-            "order_currency": "INR",
-            "customer_details": {
-                "customer_id": f"cust_{int(time.time())}",
-                "customer_phone": "9999999999",
-                "customer_name": user_email.split("@")[0],
-                "customer_email": user_email,
-            },
-            "order_meta": {
-                "return_url": (
-                    f"{app_url}/?order_id={order_id}&email={user_email}"
-                )
-            },
-        }
+          payload = {
+              "order_id": order_id,
+              "order_amount": float(custom_amount),
+              "order_currency": "INR",
+              "customer_details": {
+                  "customer_id": f"cust_{int(time.time())}",
+                  "customer_phone": "9999999999",
+                  "customer_name": user_email.split("@")[0],
+                  "customer_email": user_email,
+              },
+              "order_meta": {
+                  "return_url": (
+                      f"{app_url}/?order_id={order_id}&email={user_email}"
+                  )
+              },
+          }
 
-        response = requests.post(url_cf, json=payload, headers=headers)
-        if response.status_code in [200, 201]:
-          res_data = response.json()
-          payment_link = res_data.get("payment_link") or res_data.get("link_url")
-          if not payment_link and "payment_session_id" in res_data:
-            payment_link = (
-                f"https://payments.cashfree.com/order/#{res_data['payment_session_id']}"
+          response = requests.post(url_cf, json=payload, headers=headers)
+          if response.status_code in [200, 201]:
+            res_data = response.json()
+            payment_link = res_data.get("payment_link") or res_data.get(
+                "link_url"
             )
+            if not payment_link and "payment_session_id" in res_data:
+              payment_link = (
+                  f"https://payments.cashfree.com/order/#{res_data['payment_session_id']}"
+              )
 
-          if payment_link:
-            st.success("Payment Link Generated!")
-            st.markdown(
-                f"👉 <a href='{payment_link}' target='_blank'"
-                f" style='color: #4F8BF9; font-size: 18px; font-weight:"
-                f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
-                unsafe_allow_html=True,
-            )
+            if payment_link:
+              st.success("Payment Link Generated!")
+              st.markdown(
+                  f"👉 <a href='{payment_link}' target='_blank'"
+                  f" style='color: #4F8BF9; font-size: 18px; font-weight:"
+                  f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
+                  unsafe_allow_html=True,
+              )
+            else:
+              st.error("Payment link could not be generated!")
           else:
-            st.error("Payment link could not be generated!")
-        else:
-          st.error(f"Cashfree Error: {response.text}")
-      except Exception as e:
-        st.error(f"Connection Error: {e}")
+            st.error(f"Cashfree Error: {response.text}")
+        except Exception as e:
+          st.error(f"Connection Error: {e}")
+
+    else:  # PayPal Gateway
+      st.write(
+          "**Rate:** $1 = 80 Credits (Minimum $2)\n*Supports International"
+          " Cards & PayPal Wallet*"
+      )
+      paypal_usd = st.number_input(
+          "Enter amount in USD (Min $2):",
+          min_value=2.0,
+          step=1.0,
+          value=5.0,
+      )
+      paypal_credits = int(paypal_usd * 80)
+      st.info(f"🎁 You will get: **{paypal_credits} Credits**")
+
+      if st.button(f"Pay ${paypal_usd} via PayPal 🌍"):
+        try:
+          client_id = st.secrets["PAYPAL_CLIENT_ID"]
+          client_secret = st.secrets["PAYPAL_SECRET"]
+          # Use sandbox URL for testing or api-m.paypal.com for live
+          paypal_url = "https://api-m.paypal.com/v1/oauth2/token"
+
+          auth_response = requests.post(
+              paypal_url,
+              auth=(client_id, client_secret),
+              data={"grant_type": "client_credentials"},
+          )
+
+          if auth_response.status_code == 200:
+            access_token = auth_response.json().get("access_token")
+            order_url = "https://api-m.paypal.com/v2/checkout/orders"
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {access_token}",
+            }
+            payload = {
+                "intent": "CAPTURE",
+                "purchase_units": [{
+                    "amount": {
+                        "currency_code": "USD",
+                        "value": f"{paypal_usd:.2f}",
+                    }
+                }],
+                "application_context": {
+                    "return_url": "https://kpspoint-ai.streamlit.app",
+                    "cancel_url": "https://kpspoint-ai.streamlit.app",
+                },
+            }
+            order_res = requests.post(
+                order_url, json=payload, headers=headers
+            )
+            if order_res.status_code in [200, 201]:
+              order_data = order_res.json()
+              approve_link = next(
+                  (
+                      item["href"]
+                      for item in order_data.get("links", [])
+                      if item["rel"] == "approve"
+                  ),
+                  None,
+              )
+              if approve_link:
+                st.success("PayPal Link Generated!")
+                st.markdown(
+                    f"👉 <a href='{approve_link}' target='_blank'"
+                    f" style='color: #4F8BF9; font-size: 18px; font-weight:"
+                    f" bold;'>Click here to Pay ${paypal_usd} via PayPal 🌍</a>",
+                    unsafe_allow_html=True,
+                )
+              else:
+                st.error("PayPal approval link not found.")
+            else:
+              st.error(f"PayPal Order Error: {order_res.text}")
+          else:
+            st.error(f"PayPal Auth Error: {auth_response.text}")
+        except Exception as e:
+          st.error(f"PayPal Connection Error: {e}")
 
     if st.button("Sign Out 🚪"):
       st.session_state.user_email = ""
@@ -414,7 +498,7 @@ elif ai_mode == "🎥 fal.ai Video Studio":
     duration = st.number_input("Duration (Seconds):", 1, 15, 5)
     cost = int(duration * v_info["rate"])
   else:
-    cost = v_info["rate"]  # Fixed rate per generation/tokens
+    cost = v_info["rate"]
 
   st.info(f"💰 Total Cost: **{cost} Credits (₹{cost})**")
 
@@ -559,8 +643,9 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
     else:
       with st.spinner("⏳ Generating audio via fal.ai..."):
         try:
+          # Fixed 'text' to 'prompt' to resolve the missing field error
           handler = fal_client.submit(
-              a_info["ref"], arguments={"text": audio_text.strip()}
+              a_info["ref"], arguments={"prompt": audio_text.strip()}
           )
           result = handler.get()
           audio_url = (
