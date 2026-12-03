@@ -413,94 +413,121 @@ if ai_mode == "💬 AI Chat & Voice":
     st.session_state.messages = []
   if "chat_session" not in st.session_state:
     st.session_state.chat_session = model.start_chat(history=[])
+  if "img_uploader_key" not in st.session_state:
+    st.session_state.img_uploader_key = 0
 
   # Display past chat messages
   for message in st.session_state.messages:
     with st.chat_message(message["role"]):
-      if "image" in message and message["image"]:
+      if message.get("image"):
         st.image(message["image"], width=250)
-      st.markdown(message["content"])
+      if message.get("audio"):
+        st.audio(message["audio"])
+      if message.get("content"):
+        st.markdown(message["content"])
 
   # --- Voice / Audio Input Option ---
   st.markdown("### 🎙️ Voice Input (Optional)")
   audio_file = st.audio_input("Speak your message:")
+  send_voice = False
+  if audio_file is not None:
+    send_voice = st.button("🚀 Send Voice Query", key="btn_send_voice")
 
   # --- Image Upload Option ---
+  st.markdown("### 🖼️ Image Query (Optional)")
   uploaded_chat_img = st.file_uploader(
-      "Upload an Image to ask AI:", type=["jpg", "png", "jpeg"]
+      "Upload an Image to ask AI:",
+      type=["jpg", "png", "jpeg"],
+      key=f"chat_img_{st.session_state.img_uploader_key}",
   )
+  img_question = ""
+  send_image = False
+  if uploaded_chat_img is not None:
+    st.image(uploaded_chat_img, caption="Selected Image", width=220)
+    img_question = st.text_input(
+        "What do you want to ask about this image? (Optional)",
+        placeholder="e.g., Explain this image in Malayalam",
+        key="img_q_input",
+    )
+    send_image = st.button("🔍 Ask AI about Image", key="btn_send_img")
 
-  # Using standard chat input so it stays at the bottom nicely
-  prompt = st.chat_input("Ask AI anything...")
+  # Text Chat Input
+  text_prompt = st.chat_input("Ask AI anything...")
 
-  voice_prompt = ""
-  if audio_file is not None:
-    # Use session state to process audio only once to prevent rerun bugs
-    if "last_audio" != audio_file:
-      st.session_state.last_audio = audio_file
-      with st.spinner("🎧 Processing voice..."):
-        try:
-          audio_bytes = audio_file.read()
-          audio_part = {
-              "mime_type": "audio/wav",
-              "data": audio_bytes,
-          }
-          voice_response = model.generate_content([
-              audio_part,
-              (
-                  "Listen to this audio and reply or answer the user query in"
-                  " the same language."
-              ),
-          ])
-          voice_prompt = voice_response.text
-        except Exception as e:
-          st.error(f"Voice Processing Error: {e}")
+  # Decide whether a valid user action happened
+  action_type = None
+  user_text = ""
+  img_bytes = None
+  audio_bytes = None
 
-  # Final active prompt selection
-  active_prompt = prompt if prompt else voice_prompt
+  if text_prompt and text_prompt.strip():
+    action_type = "text"
+    user_text = text_prompt.strip()
+  elif send_voice and audio_file is not None:
+    action_type = "voice"
+    audio_bytes = audio_file.getvalue()
+    user_text = "🎙️ Voice Message"
+  elif send_image and uploaded_chat_img is not None:
+    action_type = "image"
+    img_bytes = uploaded_chat_img.getvalue()
+    user_text = (
+        img_question.strip()
+        if img_question and img_question.strip()
+        else "Please analyze this image."
+    )
 
-  if active_prompt or uploaded_chat_img:
-    if credits < 1:
+  if action_type is not None:
+    if credits is None or credits < 1:
       st.error("❌ Not enough credits!")
     else:
-      user_content = (
-          active_prompt
-          if active_prompt
-          else "Please analyze this image."
-      )
-
       # Display User Message
       with st.chat_message("user"):
-        if uploaded_chat_img:
-          st.image(uploaded_chat_img, width=250)
-        st.markdown(user_content)
+        if img_bytes:
+          st.image(img_bytes, width=250)
+        if audio_bytes:
+          st.audio(audio_bytes)
+        st.markdown(user_text)
 
-      # Append to session state
-      msg_dict = {
+      st.session_state.messages.append({
           "role": "user",
-          "content": user_content,
-          "image": uploaded_chat_img.getvalue() if uploaded_chat_img else None,
-      }
-      st.session_state.messages.append(msg_dict)
+          "content": user_text,
+          "image": img_bytes,
+          "audio": audio_bytes,
+      })
 
       # Generate Assistant Response
       with st.chat_message("assistant"):
         with st.spinner("⏳ Thinking..."):
           try:
-            if uploaded_chat_img:
-              img = Image.open(uploaded_chat_img)
-              response = model.generate_content([img, user_content])
-            else:
-              response = st.session_state.chat_session.send_message(
-                  user_content
-              )
+            if action_type == "text":
+              response = st.session_state.chat_session.send_message(user_text)
+            elif action_type == "voice":
+              response = model.generate_content([
+                  {"mime_type": "audio/wav", "data": audio_bytes},
+                  (
+                      "Listen to this audio query and answer accordingly in"
+                      " the same language."
+                  ),
+              ])
+            elif action_type == "image":
+              img = Image.open(io.BytesIO(img_bytes))
+              response = model.generate_content([img, user_text])
 
-            st.markdown(response.text)
-            st.session_state.messages.append(
-                {"role": "assistant", "content": response.text, "image": None}
-            )
+            reply_text = response.text
+            st.markdown(reply_text)
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": reply_text,
+                "image": None,
+                "audio": None,
+            })
+
             deduct_credits(current_user, 1)
-            st.rerun()  # Rerun to clear chat input properly
+
+            if action_type == "image":
+              st.session_state.img_uploader_key += 1
+
+            st.rerun()
           except Exception as e:
             st.error(f"Error: {e}")
 # ==================== 2. fal.ai VIDEO STUDIO ====================
