@@ -15,7 +15,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive & Fixed Chat Input Style
+# Custom CSS for Mobile Responsive, Fixed Chat Input & Sticky Category Navbar
 st.markdown(
     """
     <style>
@@ -31,13 +31,23 @@ st.markdown(
             align-items: center;
             padding: 10px 0px;
             border-bottom: 1px solid #30363d;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
         }
         .kps-logo {
             font-size: 24px;
             font-weight: bold;
             color: #4F8BF9;
             text-decoration: none;
+        }
+
+        /* --- STICKY / FIXED CATEGORY NAVBAR --- */
+        div.row-widget.stRadio {
+            position: sticky;
+            top: 0px;
+            z-index: 99999;
+            background-color: #0e1117;
+            padding: 10px 0px;
+            border-bottom: 1px solid #30363d;
         }
 
         @media screen and (max-width: 768px) {
@@ -642,7 +652,6 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
     else:
       with st.spinner("⏳ Generating audio via fal.ai..."):
         try:
-          # text ഉം prompt ഉം ഒരുമിച്ച് അയക്കുന്നു (ഇതുവഴി രണ്ട് മോഡലുകളുടെയും എറർ ഒഴിവാക്കാം)
           arguments = {
               "text": audio_text.strip(),
               "prompt": audio_text.strip(),
