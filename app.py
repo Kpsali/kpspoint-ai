@@ -494,7 +494,7 @@ elif ai_mode == "🎥 fal.ai Video Studio":
   cost = 0
   duration = 5
   if v_info["type"] == "sec":
-    duration = st.number_input("Duration (Seconds):", 1, 15, 5)
+    duration = st.number_input("Duration (Seconds):", 1, 60, 5)
     cost = int(duration * v_info["rate"])
   else:
     cost = v_info["rate"]
