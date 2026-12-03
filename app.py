@@ -319,7 +319,16 @@ st.markdown("---")
 # ==================== 1. AI CHAT & VOICE ====================
 if ai_mode == "💬 AI Chat & Voice":
   st.title("🤖 AI Assistant & Voice Chat")
-  st.info("ℹ️ Note: 1 Credit will be deducted for every 10 chats.")
+  st.info(
+      "ℹ️ Note: 1 Credit will be deducted for every 10 chats. You can also"
+      " upload images or files below."
+  )
+
+  # ഫയലുകൾ അല്ലെങ്കിൽ ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യാനുള്ള സൗകര്യം
+  uploaded_file = st.file_uploader(
+      "ചിത്രമോ ഫയലോ അപ്‌ലോഡ് ചെയ്യുക (ഓപ്ഷണൽ):",
+      type=["png", "jpg", "jpeg", "pdf", "txt"],
+  )
 
   if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -331,69 +340,70 @@ if ai_mode == "💬 AI Chat & Voice":
     with st.chat_message(message["role"]):
       if message["role"] == "user" and message.get("is_audio"):
         st.audio(message["content"])
+      elif message.get("is_image"):
+        st.image(message["content"], width=300)
+        st.markdown(message["text"])
       else:
         st.markdown(message["content"])
 
-  st.markdown("### 🎙️ Voice Input")
-  audio_value = st.audio_input("Record your voice prompt:")
+  prompt = st.chat_input("Ask AI anything...")
 
-  if audio_value is not None:
-    if st.button("🚀 Send Voice Query"):
-      if credits < 0.1:
-        st.error("❌ Not enough credits for chat!")
-      else:
-        audio_bytes = audio_value.getvalue()
+  if prompt or uploaded_file:
+    if credits < 0.1:
+      st.error("❌ Not enough credits for chat!")
+    else:
+      user_message = prompt if prompt else "ഈ ഫയലിനെക്കുറിച്ച് വിവരിക്കുക:"
 
-        st.session_state.messages.append(
-            {"role": "user", "content": audio_bytes, "is_audio": True}
-        )
+      # ചിത്രം അപ്‌ലോഡ് ചെയ്തിട്ടുണ്ടെങ്കിൽ
+      if uploaded_file is not None and uploaded_file.type.startswith("image/"):
+        image = Image.open(uploaded_file)
+
+        st.session_state.messages.append({
+            "role": "user",
+            "is_image": True,
+            "content": image,
+            "text": user_message,
+        })
+
         with st.chat_message("user"):
-          st.audio(audio_bytes)
+          st.image(image, width=300)
+          st.markdown(user_message)
 
         with st.chat_message("assistant"):
-          with st.spinner("⏳ AI is listening and thinking..."):
+          with st.spinner("⏳ AI is analyzing the image..."):
             try:
-              response = model.generate_content([
-                  {"mime_type": "audio/wav", "data": audio_bytes},
-                  (
-                      "Listen to this audio query and answer accordingly in Pure"
-                      " Malayalam script."
-                  ),
-              ])
+              response = model.generate_content([image, user_message])
               st.markdown(response.text)
               st.session_state.messages.append({
                   "role": "assistant",
                   "content": response.text,
-                  "is_audio": False,
               })
               deduct_credits(current_user, 0.1)
             except Exception as e:
-              st.error(f"Error processing audio: {e}")
+              st.error(f"Error: {e}")
 
-  prompt = st.chat_input("Ask AI anything...")
-  if prompt:
-    if credits < 0.1:
-      st.error("❌ Not enough credits for chat!")
-    else:
-      st.session_state.messages.append(
-          {"role": "user", "content": prompt, "is_audio": False}
-      )
-      with st.chat_message("user"):
-        st.markdown(prompt)
+      # സാധാരണ ടെക്സ്റ്റ് ചാറ്റ് മാത്രം ആണെങ്കിൽ
+      else:
+        st.session_state.messages.append(
+            {"role": "user", "content": user_message}
+        )
+        with st.chat_message("user"):
+          st.markdown(user_message)
 
-      with st.chat_message("assistant"):
-        with st.spinner("⏳ AI is thinking..."):
-          try:
-            response = st.session_state.chat_session.send_message(prompt)
-            st.markdown(response.text)
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": response.text,
-                "is_audio": False,
-            })
-            deduct_credits(current_user, 0.1)
-          except Exception as e:
-            st.error(f"Error: {e}")
+        with st.chat_message("assistant"):
+          with st.spinner("⏳ AI is thinking..."):
+            try:
+              response = st.session_state.chat_session.send_message(
+                  user_message
+              )
+              st.markdown(response.text)
+              st.session_state.messages.append({
+                  "role": "assistant",
+                  "content": response.text,
+              })
+              deduct_credits(current_user, 0.1)
+            except Exception as e:
+              st.error(f"Error: {e}")
 
 # ==================== 2. REPLICATE TEXT-TO-IMAGE ====================
 elif ai_mode == "🎨 Replicate Text-to-Image":
