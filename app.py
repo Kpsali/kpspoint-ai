@@ -101,7 +101,7 @@ def get_user_credits(email):
         .execute()
     )
     if response.data:
-      return response.data[0]["credits"]
+      return int(response.data[0]["credits"])
     else:
       supabase.table("subscriptions").insert(
           {"email": email, "credits": 100}
@@ -116,7 +116,8 @@ def deduct_credits(email, amount):
   current_credits = get_user_credits(email)
   if current_credits is None:
     return 0
-  new_credits = current_credits - amount
+  # ഫ്ലോട്ട് വാല്യൂ വരാതിരിക്കാൻ int() ഉപയോഗിക്കുക
+  new_credits = int(current_credits - amount)
   supabase.table("subscriptions").update({"credits": new_credits}).eq(
       "email", email
   ).execute()
@@ -155,7 +156,7 @@ if "order_id" in query_params and "email" in query_params:
 
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
-          new_credits = current_credits + added_credits
+          new_credits = int(current_credits + added_credits)
           supabase.table("subscriptions").update({"credits": new_credits}).eq(
               "email", return_email
           ).execute()
@@ -453,7 +454,6 @@ elif ai_mode == "🎬 MiniMax / Hailuo AI Models":
           "⏳ Replicate API വഴി AI ഔട്ട്പുട്ട് ജനറേറ്റ് ചെയ്യുന്നു..."
       ):
         try:
-          # Replicate API Call with Integer Conversion
           input_data = {"prompt": prompt.strip()}
           if model_info["type"] == "video":
             input_data["duration"] = int(duration)
