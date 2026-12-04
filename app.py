@@ -782,3 +782,56 @@ elif ai_mode == "🧊 fal.ai 3D Studio":
           st.json(result)
         except Exception as e:
           st.error(f"Error: {e}")
+# ==================== 6. REPLICATE AI STUDIO ====================
+elif ai_mode == "🚀 Replicate AI Studio":
+  st.title("🚀 Replicate AI Image/Video Studio")
+  st.info("🎁 Replicate AI മോഡലുകൾ ഉപയോഗിച്ച് ചിത്രങ്ങളും വീഡിയോകളും നിർമ്മിക്കാം.")
+
+  # Replicate ന്റെ മോഡലുകൾ ഇവിടെ സെറ്റ് ചെയ്യാം (ഉദാഹരണത്തിന് FLUX.1 dev)
+  replicate_models = {
+      "FLUX.1 Dev (Replicate) - ₹15": {
+          "ref": "black-forest-labs/flux-dev",
+          "cost": 15,
+      },
+      "Stable Diffusion XL (Replicate) - ₹10": {
+          "ref": "stability-ai/sdxl:39ed6744",
+          "cost": 10,
+      }
+  }
+
+  selected_rep_model = st.selectbox(
+      "Select Replicate Model:", list(replicate_models.keys())
+  )
+  rep_info = replicate_models[selected_rep_model]
+
+  rep_prompt = st.text_input("Enter prompt for Replicate AI:")
+  rep_cost = rep_info["cost"]
+
+  st.info(f"💰 Cost: **{rep_cost} Credits (₹{rep_cost})**")
+
+  if st.button("Generate via Replicate 🚀"):
+    if not rep_prompt.strip():
+      st.warning("Please enter a prompt!")
+    elif credits < rep_cost:
+      st.error("❌ Not enough credits! Please recharge.")
+    else:
+      with st.spinner("⏳ Generating via Replicate AI..."):
+        try:
+          # Replicate API വഴി రൺ ചെയ്യുന്നു
+          output = replicate.run(
+              rep_info["ref"],
+              input={"prompt": rep_prompt.strip()}
+          )
+
+          # ഔട്ട്പുട്ട് ഇമേജ് URL എടുത്ത പ്രദർശിപ്പിക്കുന്നു
+          if isinstance(output, list):
+              rep_img_url = output[0]
+          else:
+              rep_img_url = output
+
+          st.image(rep_img_url)
+          deduct_credits(current_user, rep_cost)
+          st.success(f"✅ Generated successfully & {rep_cost} credits deducted!")
+        except Exception as e:
+          st.error(f"Error: {e}")        
+    
