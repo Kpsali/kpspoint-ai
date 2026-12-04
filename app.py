@@ -562,7 +562,6 @@ if ai_mode == "💬 AI Chat & Voice":
             st.rerun()
           except Exception as e:
             st.error(f"Error: {e}")
-
 # ==================== 2. fal.ai VIDEO STUDIO ====================
 elif ai_mode == "🎥 fal.ai Video Studio":
   st.title("🎥 fal.ai Advanced Video Studio")
@@ -595,7 +594,7 @@ elif ai_mode == "🎥 fal.ai Video Studio":
       },
       "Kling Video v2.5 Turbo Pro (₹15/sec)": {
           "ref": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
-          "rate": 14,
+          "rate": 15,
           "type": "sec",
       },
       "Kling Video v3 Image to Video Pro (₹24/sec)": {
@@ -608,15 +607,15 @@ elif ai_mode == "🎥 fal.ai Video Studio":
           "rate": 24,
           "type": "sec",
       },
-      "Seedance 2 Reference to Video (video ₹39/sec)": {
+      "Seedance 2 Reference to Video (₹39/sec - Fixed 5s/10s/15s)": {
           "ref": "bytedance/seedance-2.0/reference-to-video",
           "rate": 39,
-          "type": "sec",
+          "type": "seedance",
       },
-      "Seedance 2 Image to Video (video ₹39/sec)": {
+      "Seedance 2 Image to Video (₹39/sec - Fixed 5s/10s/15s)": {
           "ref": "bytedance/seedance-2.0/image-to-video",
           "rate": 39,
-          "type": "sec",
+          "type": "seedance",
       },
   }
 
@@ -632,7 +631,11 @@ elif ai_mode == "🎥 fal.ai Video Studio":
 
   cost = 0
   duration = 5
-  if v_info["type"] == "sec":
+
+  if v_info["type"] == "seedance":
+    duration = st.selectbox("Select Video Duration (Seconds):", [5, 10, 15])
+    cost = int(duration * v_info["rate"])
+  elif v_info["type"] == "sec":
     duration = st.number_input("Duration (Seconds):", 1, 60, 5)
     cost = int(duration * v_info["rate"])
   else:
@@ -655,7 +658,10 @@ elif ai_mode == "🎥 fal.ai Video Studio":
             )
             inputs["image_url"] = img_url
 
-          if v_info["type"] == "sec":
+          if v_info["type"] == "seedance":
+            # Seedance 2.0 expects duration as a string ("5", "10", "15")
+            inputs["duration"] = str(duration)
+          elif v_info["type"] == "sec":
             inputs["duration"] = duration
 
           handler = fal_client.submit(v_info["ref"], arguments=inputs)
