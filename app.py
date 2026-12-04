@@ -85,10 +85,45 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- API & Cached Clients Configuration (Faster Speed) ---
-genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
-os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
-os.environ["FAL_KEY"] = st.secrets["FAL_KEY"]
+
+def get_secret_value(key_name: str) -> str:
+  try:
+    val = st.secrets.get(key_name, "")
+    return str(val).strip() if val is not None else ""
+  except Exception:
+    return ""
+
+
+gemini_api_key = get_secret_value("GEMINI_API_KEY")
+replicate_token = get_secret_value("REPLICATE_API_TOKEN")
+fal_key = get_secret_value("FAL_KEY")
+supabase_url = get_secret_value("SUPABASE_URL")
+supabase_key = get_secret_value("SUPABASE_KEY")
+
+missing_keys = [
+    name
+    for name, val in [
+        ("GEMINI_API_KEY", gemini_api_key),
+        ("FAL_KEY", fal_key),
+        ("SUPABASE_URL", supabase_url),
+        ("SUPABASE_KEY", supabase_key),
+    ]
+    if not val
+]
+
+if missing_keys:
+  st.error(
+      "❌ Missing required keys in Streamlit Secrets: "
+      + ", ".join(missing_keys)
+      + ". Please check Settings -> Secrets and reboot the app."
+  )
+  st.stop()
+
+# --- API & Cached Clients Configuration ---
+genai.configure(api_key=gemini_api_key)
+if replicate_token:
+  os.environ["REPLICATE_API_TOKEN"] = replicate_token
+os.environ["FAL_KEY"] = fal_key
 
 SYSTEM_INSTRUCTION = """
 You are the AI assistant for KPSPOINT AI Studio. 
@@ -99,10 +134,8 @@ Rules:
 
 
 @st.cache_resource
-def init_supabase() -> Client:
-  url: str = st.secrets["SUPABASE_URL"]
-  key: str = st.secrets["SUPABASE_KEY"]
-  return create_client(url, key)
+def init_supabase(url_val: str, key_val: str) -> Client:
+  return create_client(url_val, key_val)
 
 
 @st.cache_resource
@@ -112,7 +145,7 @@ def init_gemini_model():
   )
 
 
-supabase = init_supabase()
+supabase = init_supabase(supabase_url, supabase_key)
 model = init_gemini_model()
 
 
@@ -161,38 +194,38 @@ if "order_id" in query_params and "email" in query_params:
   return_email = query_params["email"]
 
   try:
-    app_id = st.secrets["CASHFREE_APP_ID"]
-    secret_key = st.secrets["CASHFREE_SECRET_KEY"]
-    url_cf_verify = f"https://api.cashfree.com/pg/orders/{return_order_id}"
+    app_id = get_secret_value("CASHFREE_APP_ID")
+    secret_key = get_secret_value("CASHFREE_SECRET_KEY")
+    if app_id and secret_key:
+      url_cf_verify = f"https://api.cashfree.com/pg/orders/{return_order_id}"
+      headers = {
+          "accept": "application/json",
+          "x-client-id": app_id,
+          "x-client-secret": secret_key,
+          "x-api-version": "2023-08-01",
+      }
 
-    headers = {
-        "accept": "application/json",
-        "x-client-id": app_id,
-        "x-client-secret": secret_key,
-        "x-api-version": "2023-08-01",
-    }
+      response = requests.get(url_cf_verify, headers=headers)
+      if response.status_code == 200:
+        order_data = response.json()
+        if order_data.get("order_status") == "PAID":
+          st.session_state.user_email = return_email
+          raw_amount = order_data.get("order_amount", 100)
+          paid_amount = float(raw_amount) if raw_amount else 100.0
+          added_credits = int(paid_amount)
 
-    response = requests.get(url_cf_verify, headers=headers)
-    if response.status_code == 200:
-      order_data = response.json()
-      if order_data.get("order_status") == "PAID":
-        st.session_state.user_email = return_email
-        raw_amount = order_data.get("order_amount", 100)
-        paid_amount = float(raw_amount) if raw_amount else 100.0
-        added_credits = int(paid_amount)
-
-        current_credits = get_user_credits(return_email)
-        if current_credits is not None:
-          new_credits = int(current_credits) + added_credits
-          supabase.table("subscriptions").update({"credits": new_credits}).eq(
-              "email", return_email
-          ).execute()
-          st.success(
-              f"🎉 Payment Successful! {added_credits} Credits added to your"
-              " account."
-          )
-          st.query_params.clear()
-          st.rerun()
+          current_credits = get_user_credits(return_email)
+          if current_credits is not None:
+            new_credits = int(current_credits) + added_credits
+            supabase.table("subscriptions").update({"credits": new_credits}).eq(
+                "email", return_email
+            ).execute()
+            st.success(
+                f"🎉 Payment Successful! {added_credits} Credits added to your"
+                " account."
+            )
+            st.query_params.clear()
+            st.rerun()
   except Exception as e:
     st.error(f"Payment verification error: {e}")
 
@@ -244,65 +277,67 @@ with st.sidebar:
 
       if st.button(f"Pay ₹{custom_amount} via Cashfree 🚀"):
         try:
-          app_id = st.secrets["CASHFREE_APP_ID"]
-          secret_key = st.secrets["CASHFREE_SECRET_KEY"]
-          url_cf = "https://api.cashfree.com/pg/orders"
-
-          headers = {
-              "accept": "application/json",
-              "content-type": "application/json",
-              "x-client-id": app_id,
-              "x-client-secret": secret_key,
-              "x-api-version": "2023-08-01",
-          }
-
-          order_id = f"order_{int(time.time())}"
-          app_url = "https://kpspoint-ai.streamlit.app"
-
-          payload = {
-              "order_id": order_id,
-              "order_amount": float(custom_amount),
-              "order_currency": "INR",
-              "customer_details": {
-                  "customer_id": f"cust_{int(time.time())}",
-                  "customer_phone": "9999999999",
-                  "customer_name": user_email.split("@")[0],
-                  "customer_email": user_email,
-              },
-              "order_meta": {
-                  "return_url": (
-                      f"{app_url}/?order_id={order_id}&email={user_email}"
-                  )
-              },
-          }
-
-          response = requests.post(url_cf, json=payload, headers=headers)
-          if response.status_code in [200, 201]:
-            res_data = response.json()
-            payment_link = res_data.get("payment_link") or res_data.get(
-                "link_url"
-            )
-            if not payment_link and "payment_session_id" in res_data:
-              payment_link = (
-                  f"https://payments.cashfree.com/order/#{res_data['payment_session_id']}"
-              )
-
-            if payment_link:
-              st.success("Payment Link Generated!")
-              st.markdown(
-                  f"👉 <a href='{payment_link}' target='_blank'"
-                  f" style='color: #4F8BF9; font-size: 18px; font-weight:"
-                  f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
-                  unsafe_allow_html=True,
-              )
-            else:
-              st.error("Payment link could not be generated!")
+          app_id = get_secret_value("CASHFREE_APP_ID")
+          secret_key = get_secret_value("CASHFREE_SECRET_KEY")
+          if not app_id or not secret_key:
+            st.error("Cashfree API keys missing in Secrets.")
           else:
-            st.error(f"Cashfree Error: {response.text}")
+            url_cf = "https://api.cashfree.com/pg/orders"
+            headers = {
+                "accept": "application/json",
+                "content-type": "application/json",
+                "x-client-id": app_id,
+                "x-client-secret": secret_key,
+                "x-api-version": "2023-08-01",
+            }
+
+            order_id = f"order_{int(time.time())}"
+            app_url = "https://kpspoint-ai.streamlit.app"
+
+            payload = {
+                "order_id": order_id,
+                "order_amount": float(custom_amount),
+                "order_currency": "INR",
+                "customer_details": {
+                    "customer_id": f"cust_{int(time.time())}",
+                    "customer_phone": "9999999999",
+                    "customer_name": user_email.split("@")[0],
+                    "customer_email": user_email,
+                },
+                "order_meta": {
+                    "return_url": (
+                        f"{app_url}/?order_id={order_id}&email={user_email}"
+                    )
+                },
+            }
+
+            response = requests.post(url_cf, json=payload, headers=headers)
+            if response.status_code in [200, 201]:
+              res_data = response.json()
+              payment_link = res_data.get("payment_link") or res_data.get(
+                  "link_url"
+              )
+              if not payment_link and "payment_session_id" in res_data:
+                payment_link = (
+                    f"https://payments.cashfree.com/order/#{res_data['payment_session_id']}"
+                )
+
+              if payment_link:
+                st.success("Payment Link Generated!")
+                st.markdown(
+                    f"👉 <a href='{payment_link}' target='_blank'"
+                    f" style='color: #4F8BF9; font-size: 18px; font-weight:"
+                    f" bold;'>Click here to Pay ₹{custom_amount} 🚀</a>",
+                    unsafe_allow_html=True,
+                )
+              else:
+                st.error("Payment link could not be generated!")
+            else:
+              st.error(f"Cashfree Error: {response.text}")
         except Exception as e:
           st.error(f"Connection Error: {e}")
 
-    else:  # PayPal Gateway
+    else:  # PayPal Gateway via PayPal.me Link
       st.write(
           "**Rate:** $1 = 80 Credits (Minimum $2)\n*Supports International"
           " Cards & PayPal Wallet*"
@@ -316,76 +351,23 @@ with st.sidebar:
       paypal_credits = int(paypal_usd * 80)
       st.info(f"🎁 You will get: **{paypal_credits} Credits**")
 
-      if st.button(f"Pay ${paypal_usd} via PayPal 🌍"):
-        try:
-          client_id = st.secrets.get("PAYPAL_CLIENT_ID")
-          client_secret = st.secrets.get("PAYPAL_SECRET") or st.secrets.get(
-              "PAYPAL_CLIENT_SECRET"
-          )
+      formatted_usd = (
+          str(int(paypal_usd))
+          if float(paypal_usd).is_integer()
+          else f"{paypal_usd:.2f}"
+      )
+      paypal_me_url = f"https://paypal.me/kpyard/{formatted_usd}"
 
-          if not client_id or not client_secret:
-            st.error(
-                "PayPal Secrets missing! Add PAYPAL_CLIENT_ID and"
-                " PAYPAL_SECRET (or PAYPAL_CLIENT_SECRET) in Secrets."
-            )
-          else:
-            paypal_url = "https://api-m.paypal.com/v1/oauth2/token"
-            auth_response = requests.post(
-                paypal_url,
-                auth=(client_id, client_secret),
-                data={"grant_type": "client_credentials"},
-            )
-
-            if auth_response.status_code == 200:
-              access_token = auth_response.json().get("access_token")
-              order_url = "https://api-m.paypal.com/v2/checkout/orders"
-              headers = {
-                  "Content-Type": "application/json",
-                  "Authorization": f"Bearer {access_token}",
-              }
-              payload = {
-                  "intent": "CAPTURE",
-                  "purchase_units": [{
-                      "amount": {
-                          "currency_code": "USD",
-                          "value": f"{paypal_usd:.2f}",
-                      }
-                  }],
-                  "application_context": {
-                      "return_url": "https://kpspoint-ai.streamlit.app",
-                      "cancel_url": "https://kpspoint-ai.streamlit.app",
-                  },
-              }
-              order_res = requests.post(
-                  order_url, json=payload, headers=headers
-              )
-              if order_res.status_code in [200, 201]:
-                order_data = order_res.json()
-                approve_link = next(
-                    (
-                        item["href"]
-                        for item in order_data.get("links", [])
-                        if item["rel"] == "approve"
-                    ),
-                    None,
-                )
-                if approve_link:
-                  st.success("PayPal Link Generated!")
-                  st.markdown(
-                      f"👉 <a href='{approve_link}' target='_blank'"
-                      f" style='color: #4F8BF9; font-size: 18px; font-weight:"
-                      f" bold;'>Click here to Pay ${paypal_usd} via PayPal"
-                      " 🌍</a>",
-                      unsafe_allow_html=True,
-                  )
-                else:
-                  st.error("PayPal approval link not found.")
-              else:
-                st.error(f"PayPal Order Error: {order_res.text}")
-            else:
-              st.error(f"PayPal Auth Error: {auth_response.text}")
-        except Exception as e:
-          st.error(f"PayPal Connection Error: {e}")
+      st.link_button(
+          f"Pay ${formatted_usd} via PayPal 🌍",
+          paypal_me_url,
+          use_container_width=True,
+      )
+      st.caption(
+          "Payment പൂർത്തിയായാൽ നിങ്ങളുടെ email ("
+          f"`{user_email}`) സഹിതം confirmation അയക്കുക; credits account-ൽ"
+          " ചേർക്കുന്നതാണ്."
+      )
 
     if st.button("Sign Out 🚪"):
       st.session_state.user_email = ""
@@ -447,7 +429,6 @@ if ai_mode == "💬 AI Chat & Voice":
   if "img_uploader_key" not in st.session_state:
     st.session_state.img_uploader_key = 0
 
-  # Keep latest 40 messages in UI memory for smooth performance
   if len(st.session_state.messages) > 40:
     st.session_state.messages = st.session_state.messages[-40:]
 
@@ -550,7 +531,6 @@ if ai_mode == "💬 AI Chat & Voice":
                 "audio": None,
             })
 
-            # 1 Credit deducted for every 10 chats
             st.session_state.chat_counter += 1
             if st.session_state.chat_counter >= 10:
               deduct_credits(current_user, 1)
@@ -562,6 +542,7 @@ if ai_mode == "💬 AI Chat & Voice":
             st.rerun()
           except Exception as e:
             st.error(f"Error: {e}")
+
 # ==================== 2. fal.ai VIDEO STUDIO ====================
 elif ai_mode == "🎥 fal.ai Video Studio":
   st.title("🎥 fal.ai Advanced Video Studio")
@@ -594,7 +575,7 @@ elif ai_mode == "🎥 fal.ai Video Studio":
       },
       "Kling Video v2.5 Turbo Pro (₹15/sec)": {
           "ref": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
-          "rate": 15,
+          "rate": 14,
           "type": "sec",
       },
       "Kling Video v3 Image to Video Pro (₹24/sec)": {
@@ -607,15 +588,15 @@ elif ai_mode == "🎥 fal.ai Video Studio":
           "rate": 24,
           "type": "sec",
       },
-      "Seedance 2 Reference to Video (₹39/sec - Fixed 5s/10s/15s)": {
+      "Seedance 2 Reference to Video (video ₹39/sec)": {
           "ref": "bytedance/seedance-2.0/reference-to-video",
           "rate": 39,
-          "type": "seedance",
+          "type": "sec",
       },
-      "Seedance 2 Image to Video (₹39/sec - Fixed 5s/10s/15s)": {
+      "Seedance 2 Image to Video (video ₹39/sec)": {
           "ref": "bytedance/seedance-2.0/image-to-video",
           "rate": 39,
-          "type": "seedance",
+          "type": "sec",
       },
   }
 
@@ -631,11 +612,7 @@ elif ai_mode == "🎥 fal.ai Video Studio":
 
   cost = 0
   duration = 5
-
-  if v_info["type"] == "seedance":
-    duration = st.selectbox("Select Video Duration (Seconds):", [5, 10, 15])
-    cost = int(duration * v_info["rate"])
-  elif v_info["type"] == "sec":
+  if v_info["type"] == "sec":
     duration = st.number_input("Duration (Seconds):", 1, 60, 5)
     cost = int(duration * v_info["rate"])
   else:
@@ -658,10 +635,7 @@ elif ai_mode == "🎥 fal.ai Video Studio":
             )
             inputs["image_url"] = img_url
 
-          if v_info["type"] == "seedance":
-            # Seedance 2.0 expects duration as a string ("5", "10", "15")
-            inputs["duration"] = str(duration)
-          elif v_info["type"] == "sec":
+          if v_info["type"] == "sec":
             inputs["duration"] = duration
 
           handler = fal_client.submit(v_info["ref"], arguments=inputs)
