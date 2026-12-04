@@ -591,6 +591,20 @@ elif ai_mode == "🎥 fal.ai Video Studio":
   )
   v_info = video_models[selected_v_model]
 
+  # Aspect Ratio / Size selection
+  aspect_ratio = st.selectbox(
+      "Select Aspect Ratio / Video Size:",
+      ["1080x1920 (Vertical / 9:16)", "1920x1080 (Landscape / 16:9)", "1080x1080 (Square / 1:1)"]
+  )
+
+  # Map selection to width and height
+  if "1080x1920" in aspect_ratio:
+      width, height = 1080, 1920
+  elif "1920x1080" in aspect_ratio:
+      width, height = 1920, 1080
+  else:
+      width, height = 1080, 1080
+
   v_prompt = st.text_area("Enter video prompt:")
   uploaded_v_img = st.file_uploader(
       "Upload Source / Reference Image/Video:", type=["jpg", "png", "jpeg", "mp4"]
@@ -618,6 +632,8 @@ elif ai_mode == "🎥 fal.ai Video Studio":
               "prompt": v_prompt.strip(),
               "duration": duration,
               "resolution": v_info["res"],
+              "width": width,
+              "height": height,
           }
           if uploaded_v_img:
             img_url = fal_client.upload(
