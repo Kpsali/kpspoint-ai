@@ -785,19 +785,45 @@ elif ai_mode == "🧊 fal.ai 3D Studio":
           st.error(f"Error: {e}")
 # ==================== 6. REPLICATE AI STUDIO ====================
 elif ai_mode == "🚀 Replicate AI Studio":
-  st.title("🚀 Replicate AI Image/Video Studio")
-  st.info("🎁 Replicate AI മോഡലുകൾ ഉപയോഗിച്ച് ചിത്രങ്ങളും വീഡിയോകളും നിർമ്മിക്കാം.")
+  st.title("🚀 Replicate AI Studio (Images & Videos)")
+  st.info("🎁 Replicate AI വഴി ഹൈ-ക്വാളിറ്റി ചിത്രങ്ങളും വീഡിയോകളും നിർമ്മിക്കാം.")
 
-  # Replicate ന്റെ മോഡലുകൾ ഇവിടെ സെറ്റ് ചെയ്യാം (ഉദാഹരണത്തിന് FLUX.1 dev)
   replicate_models = {
-      "FLUX.1 Dev (Replicate) - ₹15": {
-          "ref": "black-forest-labs/flux-dev",
-          "cost": 15,
+      "FLUX 1.1 Pro (Text to Image)": {
+          "ref": "black-forest-labs/flux-1.1-pro",
+          "type": "image",
+          "rate": 7, # per image
       },
-      "Stable Diffusion XL (Replicate) - ₹10": {
-          "ref": "stability-ai/sdxl:39ed6744",
-          "cost": 10,
-      }
+      "FLUX Dev (Text to Image)": {
+          "ref": "black-forest-labs/flux-dev",
+          "type": "image",
+          "rate": 6, # per image
+      },
+      "FLUX Schnell (Fastest Image Generation)": {
+          "ref": "black-forest-labs/flux-schnell",
+          "type": "image",
+          "rate": 2, # per image
+      },
+      "Ideogram AI v3 Quality": {
+          "ref": "ideogram-ai/ideogram-v3-quality",
+          "type": "image",
+          "rate": 17, # per image
+      },
+      "Recraft AI v3 (Text to Image)": {
+          "ref": "recraft-ai/recraft-v3",
+          "type": "image",
+          "rate": 7, # per image
+      },
+      "Wan 2.1 I2V (480p)": {
+          "ref": "wavespeedai/wan-2.1-i2v-480p",
+          "type": "video",
+          "rate": 21, # per second
+      },
+      "Wan 2.1 I2V (720p)": {
+          "ref": "wavespeedai/wan-2.1-i2v-720p",
+          "type": "video",
+          "rate": 43, # per second
+      },
   }
 
   selected_rep_model = st.selectbox(
@@ -805,34 +831,75 @@ elif ai_mode == "🚀 Replicate AI Studio":
   )
   rep_info = replicate_models[selected_rep_model]
 
-  rep_prompt = st.text_input("Enter prompt for Replicate AI:")
-  rep_cost = rep_info["cost"]
+  rep_prompt = st.text_area("Enter prompt:")
 
-  st.info(f"💰 Cost: **{rep_cost} Credits (₹{rep_cost})**")
+  # ഇൻപുട്ട് ടൈപ്പ് അനുസരിച്ച് കോസ്റ്റ് കണക്കാക്കുന്നു
+  if rep_info["type"] == "image":
+      cost = rep_info["rate"]
+      st.info(f"💰 Cost: **{cost} Credits (₹{cost} per image)**")
 
-  if st.button("Generate via Replicate 🚀"):
-    if not rep_prompt.strip():
-      st.warning("Please enter a prompt!")
-    elif credits < rep_cost:
-      st.error("❌ Not enough credits! Please recharge.")
-    else:
-      with st.spinner("⏳ Generating via Replicate AI..."):
-        try:
-          # Replicate API വഴി రൺ ചെയ്യുന്നു
-          output = replicate.run(
-              rep_info["ref"],
-              input={"prompt": rep_prompt.strip()}
-          )
+      if st.button("Generate Image via Replicate 🎨"):
+        if not rep_prompt.strip():
+          st.warning("Please enter a prompt!")
+        elif credits < cost:
+          st.error("❌ Not enough credits! Please recharge.")
+        else:
+          with st.spinner("⏳ Generating image via Replicate..."):
+            try:
+              output = replicate.run(
+                  rep_info["ref"],
+                  input={"prompt": rep_prompt.strip()}
+              )
 
-          # ഔട്ട്പുട്ട് ഇമേജ് URL എടുത്ത പ്രദർശിപ്പിക്കുന്നു
-          if isinstance(output, list):
-              rep_img_url = output[0]
-          else:
-              rep_img_url = output
+              # ഔട്ട്പുട്ട് യുആർഎൽ എടുക്കുന്നു
+              if isinstance(output, list):
+                  img_url = output[0]
+              else:
+                  img_url = output
 
-          st.image(rep_img_url)
-          deduct_credits(current_user, rep_cost)
-          st.success(f"✅ Generated successfully & {rep_cost} credits deducted!")
-        except Exception as e:
-          st.error(f"Error: {e}")        
-    
+              st.image(img_url)
+              deduct_credits(current_user, cost)
+              st.success(f"✅ Image generated successfully & {cost} credits deducted!")
+            except Exception as e:
+              st.error(f"Error: {e}")
+
+  elif rep_info["type"] == "video":
+      duration = st.number_input("Duration (Seconds):", min_value=1, max_value=30, value=5)
+      uploaded_rep_img = st.file_uploader("Upload Source Image for I2V:", type=["jpg", "png", "jpeg"])
+
+      cost = int(duration * rep_info["rate"])
+      st.info(f"💰 Rate per Second: **₹{rep_info['rate']}** | Total Cost: **{cost} Credits (₹{cost})**")
+
+      if st.button("Generate Video via Replicate 🎬"):
+        if not rep_prompt.strip():
+          st.warning("Please enter a prompt!")
+        elif not uploaded_rep_img:
+          st.warning("Please upload a source image for Image-to-Video!")
+        elif credits < cost:
+          st.error("❌ Not enough credits! Please recharge.")
+        else:
+          with st.spinner("⏳ Generating video via Replicate (Wan 2.1)..."):
+            try:
+              # ചിത്രത്തെ Replicate-ലേക്ക് അപ്ലോഡ് ചെയ്യാൻ ഫയൽ ബൈറ്റ്സ് ഉപയോഗിക്കുന്നു
+              image_bytes = uploaded_rep_img.getvalue()
+
+              input_data = {
+                  "prompt": rep_prompt.strip(),
+                  "image": image_bytes
+              }
+
+              output = replicate.run(
+                  rep_info["ref"],
+                  input=input_data
+              )
+
+              if isinstance(output, list):
+                  video_url = output[0]
+              else:
+                  video_url = output
+
+              st.video(video_url)
+              deduct_credits(current_user, cost)
+              st.success(f"✅ Video generated successfully & {cost} credits deducted!")
+            except Exception as e:
+              st.error(f"Error: {e}")
