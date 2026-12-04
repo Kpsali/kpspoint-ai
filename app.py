@@ -337,7 +337,7 @@ with st.sidebar:
         except Exception as e:
           st.error(f"Connection Error: {e}")
 
-    else:  # PayPal Gateway via PayPal.me Link
+    else:
       st.write(
           "**Rate:** $1 = 80 Credits (Minimum $2)\n*Supports International"
           " Cards & PayPal Wallet*"
@@ -362,11 +362,6 @@ with st.sidebar:
           f"Pay ${formatted_usd} via PayPal 🌍",
           paypal_me_url,
           use_container_width=True,
-      )
-      st.caption(
-          "Payment പൂർത്തിയായാൽ നിങ്ങളുടെ email ("
-          f"`{user_email}`) സഹിതം confirmation അയക്കുക; credits account-ൽ"
-          " ചേർക്കുന്നതാണ്."
       )
 
     if st.button("Sign Out 🚪"):
@@ -547,96 +542,88 @@ if ai_mode == "💬 AI Chat & Voice":
 elif ai_mode == "🎥 fal.ai Video Studio":
   st.title("🎥 fal.ai Advanced Video Studio")
 
+  # Seedance 2.0 & Other Video Models with INR Rates per Second
   video_models = {
-      "H3 Max Reference to Video (₹10/sec)": {
-          "ref": "minimax/h3-max/reference-to-video",
-          "rate": 10,
-          "type": "sec",
-      },
-      "H3 Max Image to Video (₹6/sec)": {
-          "ref": "minimax/h3-max/image-to-video",
-          "rate": 6,
-          "type": "sec",
-      },
-      "H3 Max Text to Video (₹6/sec)": {
-          "ref": "minimax/h3-max/text-to-video",
-          "rate": 6,
-          "type": "sec",
-      },
-      "H3 Max Turbo Image to Video (₹4/sec)": {
-          "ref": "minimax/h3-max-turbo/image-to-video",
-          "rate": 4,
-          "type": "sec",
-      },
-      "H3 Max Turbo Text to Video (₹4/sec)": {
-          "ref": "minimax/h3-max-turbo/text-to-video",
-          "rate": 4,
-          "type": "sec",
-      },
-      "Kling Video v2.5 Turbo Pro (₹15/sec)": {
-          "ref": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
-          "rate": 14,
-          "type": "sec",
-      },
-      "Kling Video v3 Image to Video Pro (₹24/sec)": {
-          "ref": "fal-ai/kling-video/v3/pro/image-to-video",
-          "rate": 24,
-          "type": "sec",
-      },
-      "Kling Video v3 Text to Video Pro (₹24/sec)": {
-          "ref": "fal-ai/kling-video/v3/pro/text-to-video",
-          "rate": 24,
-          "type": "sec",
-      },
-      "Seedance 2 Reference to Video (video ₹39/sec)": {
+      "Seedance 2.0 Reference to Video (480p)": {
           "ref": "bytedance/seedance-2.0/reference-to-video",
-          "rate": 39,
-          "type": "sec",
+          "rate": 33,
+          "res": "480p",
       },
-      "Seedance 2 Image to Video (video ₹39/sec)": {
+      "Seedance 2.0 Reference to Video (720p)": {
+          "ref": "bytedance/seedance-2.0/reference-to-video",
+          "rate": 56,
+          "res": "720p",
+      },
+      "Seedance 2.0 Reference to Video (1080p)": {
+          "ref": "bytedance/seedance-2.0/reference-to-video",
+          "rate": 151,
+          "res": "1080p",
+      },
+      "Seedance 2.0 Reference to Video (4K)": {
+          "ref": "bytedance/seedance-2.0/reference-to-video",
+          "rate": 195,
+          "res": "4k",
+      },
+      "Seedance 2.0 Image to Video (480p)": {
           "ref": "bytedance/seedance-2.0/image-to-video",
-          "rate": 39,
-          "type": "sec",
+          "rate": 31,
+          "res": "480p",
+      },
+      "Seedance 2.0 Image to Video (720p)": {
+          "ref": "bytedance/seedance-2.0/image-to-video",
+          "rate": 40,
+          "res": "720p",
+      },
+      "Seedance 2.0 Image to Video (1080p)": {
+          "ref": "bytedance/seedance-2.0/image-to-video",
+          "rate": 95,
+          "res": "1080p",
+      },
+      "Seedance 2.0 Image to Video (4K)": {
+          "ref": "bytedance/seedance-2.0/image-to-video",
+          "rate": 168,
+          "res": "4k",
       },
   }
 
   selected_v_model = st.selectbox(
-      "Select Video Model:", list(video_models.keys())
+      "Select Video Model & Resolution:", list(video_models.keys())
   )
   v_info = video_models[selected_v_model]
 
   v_prompt = st.text_area("Enter video prompt:")
   uploaded_v_img = st.file_uploader(
-      "Upload Source Image (if required):", type=["jpg", "png", "jpeg"]
+      "Upload Source / Reference Image/Video:", type=["jpg", "png", "jpeg", "mp4"]
   )
 
-  cost = 0
-  duration = 5
-  if v_info["type"] == "sec":
-    duration = st.number_input("Duration (Seconds):", 1, 60, 5)
-    cost = int(duration * v_info["rate"])
-  else:
-    cost = v_info["rate"]
+  duration = st.number_input(
+      "Duration (Seconds):", min_value=1, max_value=60, value=5
+  )
+  cost = int(duration * v_info["rate"])
 
-  st.info(f"💰 Total Cost: **{cost} Credits (₹{cost})**")
+  st.info(
+      f"💰 Rate per Second: **₹{v_info['rate']}** | Total Cost: **{cost}"
+      f" Credits (₹{cost})**"
+  )
 
   if st.button("Generate Video 🎬"):
     if not v_prompt.strip():
       st.warning("Please enter a prompt!")
     elif credits < cost:
-      st.error("❌ Not enough credits!")
+      st.error("❌ Not enough credits! Please recharge.")
     else:
       with st.spinner("⏳ Generating video via fal.ai..."):
         try:
-          inputs = {"prompt": v_prompt.strip()}
+          inputs = {
+              "prompt": v_prompt.strip(),
+              "duration": duration,
+              "resolution": v_info["res"],
+          }
           if uploaded_v_img:
             img_url = fal_client.upload(
                 uploaded_v_img.getvalue(), "image/jpeg"
             )
             inputs["image_url"] = img_url
-
-          if v_info["type"] == "sec":
-            inputs["duration"] = duration
 
           handler = fal_client.submit(v_info["ref"], arguments=inputs)
           result = handler.get()
@@ -648,7 +635,9 @@ elif ai_mode == "🎥 fal.ai Video Studio":
 
           st.video(video_url)
           deduct_credits(current_user, cost)
-          st.success(f"✅ Video generated & {cost} credits deducted!")
+          st.success(
+              f"✅ Video generated successfully & {cost} credits deducted!"
+          )
         except Exception as e:
           st.error(f"Error: {e}")
 
@@ -666,18 +655,6 @@ elif ai_mode == "🎨 fal.ai Image Studio":
           "cost": 1,
       },
       "Nano Banana (₹16 per image)": {"ref": "fal-ai/nano-banana", "cost": 16},
-      "Nano Banana 2 (₹18 per image)": {
-          "ref": "fal-ai/nano-banana-2",
-          "cost": 18,
-      },
-      "Nano Banana Pro (₹25 per image)": {
-          "ref": "fal-ai/nano-banana-pro",
-          "cost": 25,
-      },
-      "GPT Image 2 API (₹150 per unit)": {
-          "ref": "openai/gpt-image-2",
-          "cost": 150,
-      },
   }
 
   selected_i_model = st.selectbox(
@@ -717,30 +694,10 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
   st.title("🔊 fal.ai Audio & TTS Studio")
 
   audio_models = {
-      "Gemini 3.1 Flash TTS (₹10 per 1000 chars)": {
+      "Gemini 3.1 Flash TTS (₹10)": {
           "ref": "fal-ai/gemini-3.1-flash-tts",
           "rate": 10,
-      },
-      "xAI Text to Speech (₹6 per 1000 chars)": {
-          "ref": "xai/tts/v1",
-          "rate": 6,
-      },
-      "ElevenLabs TTS Turbo v2.5 (₹11 per 1000 chars)": {
-          "ref": "fal-ai/elevenlabs/tts/turbo-v2.5",
-          "rate": 11,
-      },
-      "ElevenLabs Multilingual v2 (₹20 per 1000 chars)": {
-          "ref": "fal-ai/elevenlabs/tts/multilingual-v2",
-          "rate": 20,
-      },
-      "MiniMax Speech-02 HD (₹20 per 1000 chars)": {
-          "ref": "fal-ai/minimax/speech-02-hd",
-          "rate": 20,
-      },
-      "Elevenlabs Sound Effects V2 (₹1 per 53 sec)": {
-          "ref": "fal-ai/elevenlabs/sound-effects/v2",
-          "rate": 1,
-      },
+      }
   }
 
   selected_a_model = st.selectbox(
@@ -748,8 +705,8 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
   )
   a_info = audio_models[selected_a_model]
 
-  audio_text = st.text_area("Enter text for TTS or Sound Effect:")
-  cost = a_info["rate"] if "chars" in selected_a_model else 1
+  audio_text = st.text_area("Enter text for TTS:")
+  cost = a_info["rate"]
 
   st.info(f"💰 Cost: **{cost} Credits (₹{cost})**")
 
@@ -761,11 +718,7 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
     else:
       with st.spinner("⏳ Generating audio via fal.ai..."):
         try:
-          arguments = {
-              "text": audio_text.strip(),
-              "prompt": audio_text.strip(),
-          }
-
+          arguments = {"text": audio_text.strip()}
           handler = fal_client.submit(a_info["ref"], arguments=arguments)
           result = handler.get()
           audio_url = (
@@ -788,24 +741,13 @@ elif ai_mode == "🧊 fal.ai 3D Studio":
       "Tripo H3.1 Image/Text to 3D (₹3)": {
           "ref": "tripo3d/h3.1/image-to-3d",
           "cost": 3,
-      },
-      "Trellis (₹5)": {"ref": "fal-ai/trellis", "cost": 5},
-      "Trellis 2 (₹9)": {"ref": "fal-ai/trellis-2", "cost": 9},
-      "Sam 3 3D Objects (₹5)": {"ref": "fal-ai/sam-3/3d-objects", "cost": 5},
-      "Meshy 6 Preview (₹140)": {
-          "ref": "fal-ai/meshy/v6-preview/image-to-3d",
-          "cost": 140,
-      },
+      }
   }
 
   selected_3d = st.selectbox("Select 3D Model:", list(models_3d.keys()))
   t_info = models_3d[selected_3d]
 
-  prompt_3d = st.text_input("Enter 3D prompt / upload image:")
-  uploaded_3d_img = st.file_uploader(
-      "Upload Source Image (if needed):", type=["jpg", "png", "jpeg"]
-  )
-
+  prompt_3d = st.text_input("Enter 3D prompt:")
   st.info(f"💰 Cost: **{t_info['cost']} Credits (₹{t_info['cost']})**")
 
   if st.button("Generate 3D Model 🧊"):
@@ -815,11 +757,6 @@ elif ai_mode == "🧊 fal.ai 3D Studio":
       with st.spinner("⏳ Generating 3D model via fal.ai..."):
         try:
           inputs = {"prompt": prompt_3d.strip() if prompt_3d else ""}
-          if uploaded_3d_img:
-            inputs["image_url"] = fal_client.upload(
-                uploaded_3d_img.getvalue(), "image/jpeg"
-            )
-
           handler = fal_client.submit(t_info["ref"], arguments=inputs)
           result = handler.get()
           st.success(
