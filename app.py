@@ -404,6 +404,7 @@ ai_mode = st.radio(
         "🎨 fal.ai Image Studio",
         "🔊 fal.ai Audio Studio",
         "🧊 fal.ai 3D Studio",
+        "🚀 Replicate AI Studio",  # ഇത് ഇവിടെ ഉണ്ടെന്ന് ഉറപ്പുവരുത്തുക
     ],
     horizontal=True,
 )
