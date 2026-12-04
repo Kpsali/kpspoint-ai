@@ -31,7 +31,7 @@ st.markdown(
             align-items: center;
             padding: 10px 0px;
             border-bottom: 1px solid #30363d;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
         .kps-logo {
             font-size: 24px;
@@ -40,17 +40,23 @@ st.markdown(
             text-decoration: none;
         }
 
-        /* --- STICKY / FIXED CATEGORY NAVBAR --- */
-        div.row-widget.stRadio {
+        /* --- STICKY CATEGORY NAVBAR (Main content only) --- */
+        .main div.row-widget.stRadio {
             position: sticky;
-            top: 0px;
-            z-index: 99999;
+            top: 2.8rem;
+            z-index: 999;
             background-color: #0e1117;
-            padding: 10px 0px;
-            border-bottom: 1px solid #30363d;
+            padding: 8px 10px;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
         }
 
         @media screen and (max-width: 768px) {
+            .main div.row-widget.stRadio {
+                top: 2.5rem;
+                overflow-x: auto;
+            }
             .stChatInput {
                 position: fixed !important;
                 bottom: 10px !important;
@@ -79,17 +85,11 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- API Configuration ---
+# --- API & Cached Clients Configuration (Faster Speed) ---
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 os.environ["REPLICATE_API_TOKEN"] = st.secrets["REPLICATE_API_TOKEN"]
 os.environ["FAL_KEY"] = st.secrets["FAL_KEY"]
 
-# --- Supabase Configuration ---
-url: str = st.secrets["SUPABASE_URL"]
-key: str = st.secrets["SUPABASE_KEY"]
-supabase: Client = create_client(url, key)
-
-# --- SYSTEM INSTRUCTION FOR MULTILINGUAL SUPPORT ---
 SYSTEM_INSTRUCTION = """
 You are the AI assistant for KPSPOINT AI Studio. 
 Rules:
@@ -97,10 +97,23 @@ Rules:
 2. Be helpful, precise, and polite.
 """
 
-# Updated model to support images and multimodal chat
-model = genai.GenerativeModel(
-    model_name="gemini-3.5-flash-lite", system_instruction=SYSTEM_INSTRUCTION
-)
+
+@st.cache_resource
+def init_supabase() -> Client:
+  url: str = st.secrets["SUPABASE_URL"]
+  key: str = st.secrets["SUPABASE_KEY"]
+  return create_client(url, key)
+
+
+@st.cache_resource
+def init_gemini_model():
+  return genai.GenerativeModel(
+      model_name="gemini-3.5-flash-lite", system_instruction=SYSTEM_INSTRUCTION
+  )
+
+
+supabase = init_supabase()
+model = init_gemini_model()
 
 
 # --- Helper Functions ---
@@ -128,16 +141,18 @@ def deduct_credits(email, amount):
   current_credits = get_user_credits(email)
   if current_credits is None:
     return 0
-  new_credits = int(current_credits - int(amount))
+  new_credits = max(0, int(current_credits - int(amount)))
   supabase.table("subscriptions").update({"credits": new_credits}).eq(
       "email", email
   ).execute()
   return new_credits
 
 
-# --- Session State for Email ---
+# --- Session State Initialization ---
 if "user_email" not in st.session_state:
   st.session_state.user_email = ""
+if "chat_counter" not in st.session_state:
+  st.session_state.chat_counter = 0
 
 # --- Check Payment Return from Cashfree ---
 query_params = st.query_params
@@ -164,7 +179,7 @@ if "order_id" in query_params and "email" in query_params:
         st.session_state.user_email = return_email
         raw_amount = order_data.get("order_amount", 100)
         paid_amount = float(raw_amount) if raw_amount else 100.0
-        added_credits = int(paid_amount)  # ₹1 = 1 Credit
+        added_credits = int(paid_amount)
 
         current_credits = get_user_credits(return_email)
         if current_credits is not None:
@@ -303,69 +318,79 @@ with st.sidebar:
 
       if st.button(f"Pay ${paypal_usd} via PayPal 🌍"):
         try:
-          client_id = st.secrets["PAYPAL_CLIENT_ID"]
-          client_secret = st.secrets["PAYPAL_SECRET"]
-          paypal_url = "https://api-m.paypal.com/v1/oauth2/token"
-
-          auth_response = requests.post(
-              paypal_url,
-              auth=(client_id, client_secret),
-              data={"grant_type": "client_credentials"},
+          client_id = st.secrets.get("PAYPAL_CLIENT_ID")
+          client_secret = st.secrets.get("PAYPAL_SECRET") or st.secrets.get(
+              "PAYPAL_CLIENT_SECRET"
           )
 
-          if auth_response.status_code == 200:
-            access_token = auth_response.json().get("access_token")
-            order_url = "https://api-m.paypal.com/v2/checkout/orders"
-            headers = {
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {access_token}",
-            }
-            payload = {
-                "intent": "CAPTURE",
-                "purchase_units": [{
-                    "amount": {
-                        "currency_code": "USD",
-                        "value": f"{paypal_usd:.2f}",
-                    }
-                }],
-                "application_context": {
-                    "return_url": "https://kpspoint-ai.streamlit.app",
-                    "cancel_url": "https://kpspoint-ai.streamlit.app",
-                },
-            }
-            order_res = requests.post(
-                order_url, json=payload, headers=headers
+          if not client_id or not client_secret:
+            st.error(
+                "PayPal Secrets missing! Add PAYPAL_CLIENT_ID and"
+                " PAYPAL_SECRET (or PAYPAL_CLIENT_SECRET) in Secrets."
             )
-            if order_res.status_code in [200, 201]:
-              order_data = order_res.json()
-              approve_link = next(
-                  (
-                      item["href"]
-                      for item in order_data.get("links", [])
-                      if item["rel"] == "approve"
-                  ),
-                  None,
-              )
-              if approve_link:
-                st.success("PayPal Link Generated!")
-                st.markdown(
-                    f"👉 <a href='{approve_link}' target='_blank'"
-                    f" style='color: #4F8BF9; font-size: 18px; font-weight:"
-                    f" bold;'>Click here to Pay ${paypal_usd} via PayPal 🌍</a>",
-                    unsafe_allow_html=True,
-                )
-              else:
-                st.error("PayPal approval link not found.")
-            else:
-              st.error(f"PayPal Order Error: {order_res.text}")
           else:
-            st.error(f"PayPal Auth Error: {auth_response.text}")
+            paypal_url = "https://api-m.paypal.com/v1/oauth2/token"
+            auth_response = requests.post(
+                paypal_url,
+                auth=(client_id, client_secret),
+                data={"grant_type": "client_credentials"},
+            )
+
+            if auth_response.status_code == 200:
+              access_token = auth_response.json().get("access_token")
+              order_url = "https://api-m.paypal.com/v2/checkout/orders"
+              headers = {
+                  "Content-Type": "application/json",
+                  "Authorization": f"Bearer {access_token}",
+              }
+              payload = {
+                  "intent": "CAPTURE",
+                  "purchase_units": [{
+                      "amount": {
+                          "currency_code": "USD",
+                          "value": f"{paypal_usd:.2f}",
+                      }
+                  }],
+                  "application_context": {
+                      "return_url": "https://kpspoint-ai.streamlit.app",
+                      "cancel_url": "https://kpspoint-ai.streamlit.app",
+                  },
+              }
+              order_res = requests.post(
+                  order_url, json=payload, headers=headers
+              )
+              if order_res.status_code in [200, 201]:
+                order_data = order_res.json()
+                approve_link = next(
+                    (
+                        item["href"]
+                        for item in order_data.get("links", [])
+                        if item["rel"] == "approve"
+                    ),
+                    None,
+                )
+                if approve_link:
+                  st.success("PayPal Link Generated!")
+                  st.markdown(
+                      f"👉 <a href='{approve_link}' target='_blank'"
+                      f" style='color: #4F8BF9; font-size: 18px; font-weight:"
+                      f" bold;'>Click here to Pay ${paypal_usd} via PayPal"
+                      " 🌍</a>",
+                      unsafe_allow_html=True,
+                  )
+                else:
+                  st.error("PayPal approval link not found.")
+              else:
+                st.error(f"PayPal Order Error: {order_res.text}")
+            else:
+              st.error(f"PayPal Auth Error: {auth_response.text}")
         except Exception as e:
           st.error(f"PayPal Connection Error: {e}")
 
     if st.button("Sign Out 🚪"):
       st.session_state.user_email = ""
       st.session_state.messages = []
+      st.session_state.chat_counter = 0
       st.rerun()
 
 # --- Main App UI ---
@@ -384,6 +409,8 @@ if not current_user:
   st.stop()
 
 credits = get_user_credits(current_user)
+if credits is None:
+  st.stop()
 if credits <= 0:
   st.error(
       "❌ You have 0 credits left! Please recharge from the sidebar to"
@@ -391,7 +418,7 @@ if credits <= 0:
   )
   st.stop()
 
-# --- Mode Selection ---
+# --- Sticky Mode Selection ---
 ai_mode = st.radio(
     "Choose Service Category:",
     [
@@ -405,9 +432,13 @@ ai_mode = st.radio(
 )
 
 st.markdown("---")
+
 # ==================== 1. AI CHAT & VOICE ====================
 if ai_mode == "💬 AI Chat & Voice":
   st.title("🤖 AI Assistant (Chat, Image & Voice)")
+  st.info(
+      "🎁 **1 Credit = 10 Chats** (ഓരോ 10 ചാറ്റിനും 1 Credit മാത്രമേ കുറയൂ)"
+  )
 
   if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -416,7 +447,10 @@ if ai_mode == "💬 AI Chat & Voice":
   if "img_uploader_key" not in st.session_state:
     st.session_state.img_uploader_key = 0
 
-  # Display past chat messages
+  # Keep latest 40 messages in UI memory for smooth performance
+  if len(st.session_state.messages) > 40:
+    st.session_state.messages = st.session_state.messages[-40:]
+
   for message in st.session_state.messages:
     with st.chat_message(message["role"]):
       if message.get("image"):
@@ -426,14 +460,12 @@ if ai_mode == "💬 AI Chat & Voice":
       if message.get("content"):
         st.markdown(message["content"])
 
-  # --- Voice / Audio Input Option ---
   st.markdown("### 🎙️ Voice Input (Optional)")
   audio_file = st.audio_input("Speak your message:")
   send_voice = False
   if audio_file is not None:
     send_voice = st.button("🚀 Send Voice Query", key="btn_send_voice")
 
-  # --- Image Upload Option ---
   st.markdown("### 🖼️ Image Query (Optional)")
   uploaded_chat_img = st.file_uploader(
       "Upload an Image to ask AI:",
@@ -451,10 +483,8 @@ if ai_mode == "💬 AI Chat & Voice":
     )
     send_image = st.button("🔍 Ask AI about Image", key="btn_send_img")
 
-  # Text Chat Input
   text_prompt = st.chat_input("Ask AI anything...")
 
-  # Decide whether a valid user action happened
   action_type = None
   user_text = ""
   img_bytes = None
@@ -477,10 +507,9 @@ if ai_mode == "💬 AI Chat & Voice":
     )
 
   if action_type is not None:
-    if credits is None or credits < 1:
+    if credits < 1:
       st.error("❌ Not enough credits!")
     else:
-      # Display User Message
       with st.chat_message("user"):
         if img_bytes:
           st.image(img_bytes, width=250)
@@ -495,7 +524,6 @@ if ai_mode == "💬 AI Chat & Voice":
           "audio": audio_bytes,
       })
 
-      # Generate Assistant Response
       with st.chat_message("assistant"):
         with st.spinner("⏳ Thinking..."):
           try:
@@ -522,7 +550,11 @@ if ai_mode == "💬 AI Chat & Voice":
                 "audio": None,
             })
 
-            deduct_credits(current_user, 1)
+            # 1 Credit deducted for every 10 chats
+            st.session_state.chat_counter += 1
+            if st.session_state.chat_counter >= 10:
+              deduct_credits(current_user, 1)
+              st.session_state.chat_counter = 0
 
             if action_type == "image":
               st.session_state.img_uploader_key += 1
@@ -530,6 +562,7 @@ if ai_mode == "💬 AI Chat & Voice":
             st.rerun()
           except Exception as e:
             st.error(f"Error: {e}")
+
 # ==================== 2. fal.ai VIDEO STUDIO ====================
 elif ai_mode == "🎥 fal.ai Video Studio":
   st.title("🎥 fal.ai Advanced Video Studio")
