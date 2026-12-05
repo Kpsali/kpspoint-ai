@@ -888,8 +888,8 @@ elif ai_mode == "🚀 Replicate AI Studio":
       else:
         with st.spinner("⏳ Generating video via Replicate (Wan 2.1)..."):
           try:
-            image_bytes = uploaded_rep_img.getvalue()
-            input_data = {"prompt": rep_prompt.strip(), "image": image_bytes}
+            # Fixed here: Passing the uploaded file object directly to Replicate
+            input_data = {"prompt": rep_prompt.strip(), "image": uploaded_rep_img}
 
             output = replicate.run(rep_info["ref"], input=input_data)
             if isinstance(output, list):
