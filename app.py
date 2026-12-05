@@ -404,7 +404,7 @@ ai_mode = st.radio(
         "🎨 fal.ai Image Studio",
         "🔊 fal.ai Audio Studio",
         "🧊 fal.ai 3D Studio",
-        "🚀 Replicate AI Studio",  # ഇത് ഇവിടെ ഉണ്ടെന്ന് ഉറപ്പുവരുത്തുക
+        "🚀 Replicate AI Studio",
     ],
     horizontal=True,
 )
@@ -543,7 +543,6 @@ if ai_mode == "💬 AI Chat & Voice":
 elif ai_mode == "🎥 fal.ai Video Studio":
   st.title("🎥 fal.ai Advanced Video Studio")
 
-  # Seedance 2.0 & Other Video Models with INR Rates per Second
   video_models = {
       "Seedance 2.0 Reference to Video (480p)": {
           "ref": "bytedance/seedance-2.0/reference-to-video",
@@ -592,23 +591,26 @@ elif ai_mode == "🎥 fal.ai Video Studio":
   )
   v_info = video_models[selected_v_model]
 
-  # Aspect Ratio / Size selection
   aspect_ratio = st.selectbox(
       "Select Aspect Ratio / Video Size:",
-      ["1080x1920 (Vertical / 9:16)", "1920x1080 (Landscape / 16:9)", "1080x1080 (Square / 1:1)"]
+      [
+          "1080x1920 (Vertical / 9:16)",
+          "1920x1080 (Landscape / 16:9)",
+          "1080x1080 (Square / 1:1)",
+      ],
   )
 
-  # Map selection to width and height
   if "1080x1920" in aspect_ratio:
-      width, height = 1080, 1920
+    width, height = 1080, 1920
   elif "1920x1080" in aspect_ratio:
-      width, height = 1920, 1080
+    width, height = 1920, 1080
   else:
-      width, height = 1080, 1080
+    width, height = 1080, 1080
 
   v_prompt = st.text_area("Enter video prompt:")
   uploaded_v_img = st.file_uploader(
-      "Upload Source / Reference Image/Video:", type=["jpg", "png", "jpeg", "mp4"]
+      "Upload Source / Reference Image/Video:",
+      type=["jpg", "png", "jpeg", "mp4"],
   )
 
   duration = st.number_input(
@@ -783,6 +785,7 @@ elif ai_mode == "🧊 fal.ai 3D Studio":
           st.json(result)
         except Exception as e:
           st.error(f"Error: {e}")
+
 # ==================== 6. REPLICATE AI STUDIO ====================
 elif ai_mode == "🚀 Replicate AI Studio":
   st.title("🚀 Replicate AI Studio (Images & Videos)")
@@ -792,37 +795,37 @@ elif ai_mode == "🚀 Replicate AI Studio":
       "FLUX 1.1 Pro (Text to Image)": {
           "ref": "black-forest-labs/flux-1.1-pro",
           "type": "image",
-          "rate": 7, # per image
+          "rate": 7,
       },
       "FLUX Dev (Text to Image)": {
           "ref": "black-forest-labs/flux-dev",
           "type": "image",
-          "rate": 6, # per image
+          "rate": 6,
       },
       "FLUX Schnell (Fastest Image Generation)": {
           "ref": "black-forest-labs/flux-schnell",
           "type": "image",
-          "rate": 2, # per image
+          "rate": 2,
       },
       "Ideogram AI v3 Quality": {
           "ref": "ideogram-ai/ideogram-v3-quality",
           "type": "image",
-          "rate": 17, # per image
+          "rate": 17,
       },
       "Recraft AI v3 (Text to Image)": {
           "ref": "recraft-ai/recraft-v3",
           "type": "image",
-          "rate": 7, # per image
+          "rate": 7,
       },
       "Wan 2.1 I2V (480p)": {
           "ref": "wavespeedai/wan-2.1-i2v-480p",
           "type": "video",
-          "rate": 21, # per second
+          "rate": 21,
       },
       "Wan 2.1 I2V (720p)": {
           "ref": "wavespeedai/wan-2.1-i2v-720p",
           "type": "video",
-          "rate": 43, # per second
+          "rate": 43,
       },
   }
 
@@ -833,73 +836,71 @@ elif ai_mode == "🚀 Replicate AI Studio":
 
   rep_prompt = st.text_area("Enter prompt:")
 
-  # ഇൻപുട്ട് ടൈപ്പ് അനുസരിച്ച് കോസ്റ്റ് കണക്കാക്കുന്നു
   if rep_info["type"] == "image":
-      cost = rep_info["rate"]
-      st.info(f"💰 Cost: **{cost} Credits (₹{cost} per image)**")
+    cost = rep_info["rate"]
+    st.info(f"💰 Cost: **{cost} Credits (₹{cost} per image)**")
 
-      if st.button("Generate Image via Replicate 🎨"):
-        if not rep_prompt.strip():
-          st.warning("Please enter a prompt!")
-        elif credits < cost:
-          st.error("❌ Not enough credits! Please recharge.")
-        else:
-          with st.spinner("⏳ Generating image via Replicate..."):
-            try:
-              output = replicate.run(
-                  rep_info["ref"],
-                  input={"prompt": rep_prompt.strip()}
-              )
+    if st.button("Generate Image via Replicate 🎨"):
+      if not rep_prompt.strip():
+        st.warning("Please enter a prompt!")
+      elif credits < cost:
+        st.error("❌ Not enough credits! Please recharge.")
+      else:
+        with st.spinner("⏳ Generating image via Replicate..."):
+          try:
+            output = replicate.run(
+                rep_info["ref"], input={"prompt": rep_prompt.strip()}
+            )
+            if isinstance(output, list):
+              img_url = output[0]
+            else:
+              img_url = output
 
-              # ഔട്ട്പുട്ട് യുആർഎൽ എടുക്കുന്നു
-              if isinstance(output, list):
-                  img_url = output[0]
-              else:
-                  img_url = output
-
-              st.image(img_url)
-              deduct_credits(current_user, cost)
-              st.success(f"✅ Image generated successfully & {cost} credits deducted!")
-            except Exception as e:
-              st.error(f"Error: {e}")
+            st.image(img_url)
+            deduct_credits(current_user, cost)
+            st.success(
+                f"✅ Image generated successfully & {cost} credits deducted!"
+            )
+          except Exception as e:
+            st.error(f"Error: {e}")
 
   elif rep_info["type"] == "video":
-      duration = st.number_input("Duration (Seconds):", min_value=1, max_value=30, value=5)
-      uploaded_rep_img = st.file_uploader("Upload Source Image for I2V:", type=["jpg", "png", "jpeg"])
+    duration = st.number_input(
+        "Duration (Seconds):", min_value=1, max_value=30, value=5
+    )
+    uploaded_rep_img = st.file_uploader(
+        "Upload Source Image for I2V:", type=["jpg", "png", "jpeg"]
+    )
 
-      cost = int(duration * rep_info["rate"])
-      st.info(f"💰 Rate per Second: **₹{rep_info['rate']}** | Total Cost: **{cost} Credits (₹{cost})**")
+    cost = int(duration * rep_info["rate"])
+    st.info(
+        f"💰 Rate per Second: **₹{rep_info['rate']}** | Total Cost: **{cost}"
+        f" Credits (₹{cost})**"
+    )
 
-      if st.button("Generate Video via Replicate 🎬"):
-        if not rep_prompt.strip():
-          st.warning("Please enter a prompt!")
-        elif not uploaded_rep_img:
-          st.warning("Please upload a source image for Image-to-Video!")
-        elif credits < cost:
-          st.error("❌ Not enough credits! Please recharge.")
-        else:
-          with st.spinner("⏳ Generating video via Replicate (Wan 2.1)..."):
-            try:
-              # ചിത്രത്തെ Replicate-ലേക്ക് അപ്ലോഡ് ചെയ്യാൻ ഫയൽ ബൈറ്റ്സ് ഉപയോഗിക്കുന്നു
-              image_bytes = uploaded_rep_img.getvalue()
+    if st.button("Generate Video via Replicate 🎬"):
+      if not rep_prompt.strip():
+        st.warning("Please enter a prompt!")
+      elif not uploaded_rep_img:
+        st.warning("Please upload a source image for Image-to-Video!")
+      elif credits < cost:
+        st.error("❌ Not enough credits! Please recharge.")
+      else:
+        with st.spinner("⏳ Generating video via Replicate (Wan 2.1)..."):
+          try:
+            image_bytes = uploaded_rep_img.getvalue()
+            input_data = {"prompt": rep_prompt.strip(), "image": image_bytes}
 
-              input_data = {
-                  "prompt": rep_prompt.strip(),
-                  "image": image_bytes
-              }
+            output = replicate.run(rep_info["ref"], input=input_data)
+            if isinstance(output, list):
+              video_url = output[0]
+            else:
+              video_url = output
 
-              output = replicate.run(
-                  rep_info["ref"],
-                  input=input_data
-              )
-
-              if isinstance(output, list):
-                  video_url = output[0]
-              else:
-                  video_url = output
-
-              st.video(video_url)
-              deduct_credits(current_user, cost)
-              st.success(f"✅ Video generated successfully & {cost} credits deducted!")
-            except Exception as e:
-              st.error(f"Error: {e}")
+            st.video(video_url)
+            deduct_credits(current_user, cost)
+            st.success(
+                f"✅ Video generated successfully & {cost} credits deducted!"
+            )
+          except Exception as e:
+            st.error(f"Error: {e}")
