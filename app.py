@@ -58,7 +58,7 @@ st.markdown(
         div[data-testid="stPopover"] {
             position: fixed !important;
             bottom: 68px !important;
-            right: 130px !important;
+            right: 16px !important;
             z-index: 999999 !important;
             background-color: #161b22 !important;
             border: 1px solid #30363d !important;
