@@ -54,10 +54,10 @@ st.markdown(
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
         }
 
-        /* --- FIXED BOTTOM ATTACHMENT POPOVER (Desktop & Mobile) --- */
+        /* --- TYPING BAR SIZE UNCHANGED; POPOVER SITS CLEANLY ABOVE IT --- */
         div[data-testid="stPopover"] {
             position: fixed !important;
-            bottom: 14px !important;
+            bottom: 68px !important;
             right: 16px !important;
             z-index: 999999 !important;
             background-color: #161b22 !important;
@@ -66,7 +66,7 @@ st.markdown(
         }
 
         .main .block-container {
-            padding-bottom: 120px !important;
+            padding-bottom: 130px !important;
         }
 
         @media screen and (max-width: 768px) {
@@ -75,20 +75,15 @@ st.markdown(
                 overflow-x: auto;
             }
             div[data-testid="stPopover"] {
-                bottom: 10px !important;
-                right: 8px !important;
+                bottom: 64px !important;
+                right: 10px !important;
             }
-            .stChatInput {
-                position: fixed !important;
-                bottom: 10px !important;
-                left: 8px !important;
-                right: 95px !important;
-                padding: 0px !important;
-                background-color: #0e1117 !important;
-                z-index: 999999 !important;
+            div[data-testid="stPopover"] > div > button {
+                padding: 4px 10px !important;
+                font-size: 12px !important;
             }
             .main .block-container {
-                padding-bottom: 130px !important;
+                padding-bottom: 135px !important;
             }
         }
     </style>
@@ -488,191 +483,199 @@ if ai_mode == "⚡ Unified Command Studio":
   if st.session_state.replicate_result is not None:
     st.subheader("🚀 Latest Generated Media")
     st.image(st.session_state.replicate_result)
-   
-# Attachment Popover (Fixed at bottom via CSS)
-with st.popover("📎 Attach Image / Voice"):
-  pop_img = st.file_uploader(
-      "Upload Image (for Chat / Omni / fal / Replicate):",
-      type=["jpg", "png", "jpeg", "webp"],
-      key="unified_img_uploader",
-  )
-  if pop_img is not None:
-    st.image(pop_img, caption="Attached Image", width=180)
 
-  pop_audio = st.audio_input("Record Voice:", key="unified_audio_input")
-
-  st.markdown("**Gemini Omni Video Settings:**")
-  col_o1, col_o2, col_o3 = st.columns(3)
-  with col_o1:
-    u_duration = st.selectbox(
-        "Omni Sec:", [3, 5, 8, 10, 15], index=1, key="u_dur"
+  # Attachment Popover (Fixed above chat input via CSS)
+  with st.popover("📎 Attach Image / Voice"):
+    pop_img = st.file_uploader(
+        "Upload Image (for Chat / Omni / fal / Replicate):",
+        type=["jpg", "png", "jpeg", "webp"],
+        key="unified_img_uploader",
     )
-  with col_o2:
-    u_res = st.selectbox(
-        "Omni Res:", ["360p", "720p", "1080p", "4k"], index=1, key="u_res"
-    )
-  with col_o3:
-    u_ratio = st.selectbox("Ratio:", ["16:9", "9:16"], index=0, key="u_ratio")
+    if pop_img is not None:
+      st.image(pop_img, caption="Attached Image", width=180)
 
-  omni_rates = {"360p": 6, "720p": 15, "1080p": 19, "4k": 35}
-  preview_cost = int(u_duration * omni_rates[u_res])
-  st.caption(
-      f"Omni Bill Preview: ₹{omni_rates[u_res]}/sec × {u_duration}s ="
-      f" **₹{preview_cost} ({preview_cost} Credits)**"
-  )
+    pop_audio = st.audio_input("Record Voice:", key="unified_audio_input")
 
-# Single Typing / Chat Input Bar
-unified_prompt = st.chat_input("Type message, or use /omni, /fal, /rep...")
-
-if unified_prompt and unified_prompt.strip():
-  raw_text = unified_prompt.strip()
-  img_bytes = pop_img.getvalue() if pop_img is not None else None
-  img_mime = (pop_img.type or "image/jpeg") if pop_img is not None else None
-  audio_bytes = pop_audio.getvalue() if pop_audio is not None else None
-
-  # Route based on prefix
-  if raw_text.lower().startswith("/omni "):
-    prompt_body = raw_text[6:].strip()
-    omni_rates = {"360p": 6, "720p": 15, "1080p": 19, "4k": 35}
-    rate_sec = omni_rates[u_res]
-    cost = int(u_duration * rate_sec)
-
-    if not prompt_body:
-      st.warning("Please enter a prompt after `/omni`!")
-    elif credits < cost:
-      st.error(
-          f"❌ Need {cost} Credits (₹{cost}) for {u_res} ({u_duration}s), you"
-          f" have {credits}."
+    st.markdown("**Gemini Omni Video Settings:**")
+    col_o1, col_o2, col_o3 = st.columns(3)
+    with col_o1:
+      u_duration = st.selectbox(
+          "Omni Sec:", [3, 5, 8, 10, 15], index=1, key="u_dur"
       )
-    else:
-      with st.spinner("🎬 Generating Gemini Omni Video..."):
-        try:
-          if img_bytes:
-            omni_in = [
-                {
-                    "type": "image",
-                    "data": base64.b64encode(img_bytes).decode("utf-8"),
-                    "mime_type": img_mime,
+    with col_o2:
+      u_res = st.selectbox(
+          "Omni Res:", ["360p", "720p", "1080p", "4k"], index=1, key="u_res"
+      )
+    with col_o3:
+      u_ratio = st.selectbox("Ratio:", ["16:9", "9:16"], index=0, key="u_ratio")
+
+    omni_rates = {"360p": 6, "720p": 15, "1080p": 19, "4k": 35}
+    preview_cost = int(u_duration * omni_rates[u_res])
+    st.caption(
+        f"Omni Bill Preview: ₹{omni_rates[u_res]}/sec × {u_duration}s ="
+        f" **₹{preview_cost} ({preview_cost} Credits)**"
+    )
+
+  # Single Typing / Chat Input Bar
+  unified_prompt = st.chat_input("Type message, or use /omni, /fal, /rep...")
+
+  if unified_prompt and unified_prompt.strip():
+    raw_text = unified_prompt.strip()
+    img_bytes = pop_img.getvalue() if pop_img is not None else None
+    img_mime = (pop_img.type or "image/jpeg") if pop_img is not None else None
+    audio_bytes = pop_audio.getvalue() if pop_audio is not None else None
+
+    # Route based on prefix
+    if raw_text.lower().startswith("/omni"):
+      prompt_body = raw_text[5:].strip()
+      if not prompt_body:
+        prompt_body = (
+            "Animate this image smoothly with realistic motion and natural"
+            " sound."
+            if img_bytes
+            else "Create a cinematic video scene with natural sound."
+        )
+
+      omni_rates = {"360p": 6, "720p": 15, "1080p": 19, "4k": 35}
+      rate_sec = omni_rates[u_res]
+      cost = int(u_duration * rate_sec)
+
+      if credits < cost:
+        st.error(
+            f"❌ Need {cost} Credits (₹{cost}) for {u_res} ({u_duration}s), you"
+            f" have {credits}."
+        )
+      else:
+        with st.spinner("🎬 Generating Gemini Omni Video..."):
+          try:
+            if img_bytes:
+              omni_in = [
+                  {
+                      "type": "image",
+                      "data": base64.b64encode(img_bytes).decode("utf-8"),
+                      "mime_type": img_mime,
+                  },
+                  {"type": "text", "text": prompt_body},
+              ]
+            else:
+              omni_in = prompt_body
+
+            inter = omni_client.interactions.create(
+                model="gemini-omni-1.2-flash",
+                input=omni_in,
+                response_format={
+                    "type": "video",
+                    "duration": f"{u_duration}s",
+                    "resolution": u_res,
+                    "aspect_ratio": u_ratio,
                 },
-                {"type": "text", "text": prompt_body},
-            ]
-          else:
-            omni_in = prompt_body
+            )
+            v_data = getattr(getattr(inter, "output_video", None), "data", None)
+            if not v_data:
+              raise ValueError(
+                  "No video data returned by gemini-omni-1.2-flash."
+              )
 
-          inter = omni_client.interactions.create(
-              model="gemini-omni-1.2-flash",
-              input=omni_in,
-              response_format={
-                  "type": "video",
-                  "duration": f"{u_duration}s",
-                  "resolution": u_res,
-                  "aspect_ratio": u_ratio,
-              },
-          )
-          v_data = getattr(getattr(inter, "output_video", None), "data", None)
-          if not v_data:
-            raise ValueError("No video data returned by gemini-omni-1.2-flash.")
+            v_bytes = base64.b64decode(v_data)
+            remaining = deduct_credits(current_user, cost)
+            st.session_state.omni_video_bytes = v_bytes
+            st.session_state.omni_last_bill = {
+                "resolution": u_res.upper(),
+                "duration": u_duration,
+                "rate": rate_sec,
+                "total": cost,
+                "remaining": remaining,
+            }
+            st.rerun()
+          except Exception as e:
+            st.error(f"Error: {e}")
 
-          v_bytes = base64.b64decode(v_data)
-          remaining = deduct_credits(current_user, cost)
-          st.session_state.omni_video_bytes = v_bytes
-          st.session_state.omni_last_bill = {
-              "resolution": u_res.upper(),
-              "duration": u_duration,
-              "rate": rate_sec,
-              "total": cost,
-              "remaining": remaining,
-          }
-          st.rerun()
-        except Exception as e:
-          st.error(f"Error: {e}")
+    elif raw_text.lower().startswith("/fal"):
+      prompt_body = raw_text[4:].strip()
+      cost = 1
+      if not prompt_body:
+        st.warning("Please enter a prompt after `/fal`!")
+      elif credits < cost:
+        st.error("❌ Not enough credits!")
+      else:
+        with st.spinner("🎨 Generating via fal.ai FLUX Schnell..."):
+          try:
+            args = {"prompt": prompt_body}
+            if img_bytes:
+              args["image_url"] = fal_client.upload(img_bytes, img_mime)
+            handler = fal_client.submit("fal-ai/flux/schnell", arguments=args)
+            res = handler.get()
+            url = (
+                res.get("images", [{}])[0].get("url")
+                or res.get("image", {}).get("url")
+                or res[0]
+            )
+            deduct_credits(current_user, cost)
+            st.image(url)
+            st.success(f"✅ fal.ai result ready! Deducted {cost} Credits.")
+          except Exception as e:
+            st.error(f"Error: {e}")
 
-  elif raw_text.lower().startswith("/fal "):
-    prompt_body = raw_text[5:].strip()
-    cost = 1
-    if not prompt_body:
-      st.warning("Please enter a prompt after `/fal`!")
-    elif credits < cost:
-      st.error("❌ Not enough credits!")
+    elif raw_text.lower().startswith("/rep"):
+      prompt_body = raw_text[4:].strip()
+      cost = 2
+      if not prompt_body:
+        st.warning("Please enter a prompt after `/rep`!")
+      elif credits < cost:
+        st.error("❌ Not enough credits!")
+      else:
+        with st.spinner("🚀 Generating via Replicate FLUX Schnell..."):
+          try:
+            out = replicate.run(
+                "black-forest-labs/flux-schnell", input={"prompt": prompt_body}
+            )
+            url = out[0] if isinstance(out, list) else out
+            st.session_state.replicate_result = url
+            deduct_credits(current_user, cost)
+            st.rerun()
+          except Exception as e:
+            st.error(f"Error: {e}")
+
     else:
-      with st.spinner("🎨 Generating via fal.ai FLUX Schnell..."):
-        try:
-          args = {"prompt": prompt_body}
-          if img_bytes:
-            args["image_url"] = fal_client.upload(img_bytes, img_mime)
-          handler = fal_client.submit("fal-ai/flux/schnell", arguments=args)
-          res = handler.get()
-          url = (
-              res.get("images", [{}])[0].get("url")
-              or res.get("image", {}).get("url")
-              or res[0]
-          )
-          deduct_credits(current_user, cost)
-          st.image(url)
-          st.success(f"✅ fal.ai result ready! Deducted {cost} Credits.")
-        except Exception as e:
-          st.error(f"Error: {e}")
+      # Default: AI Chat (Text + optional Image + optional Voice)
+      if credits < 1:
+        st.error("❌ Not enough credits!")
+      else:
+        with st.spinner("🤖 Thinking..."):
+          try:
+            st.session_state.messages.append({
+                "role": "user",
+                "content": raw_text,
+                "image": img_bytes,
+                "audio": audio_bytes,
+            })
 
-  elif raw_text.lower().startswith("/rep "):
-    prompt_body = raw_text[5:].strip()
-    cost = 2
-    if not prompt_body:
-      st.warning("Please enter a prompt after `/rep`!")
-    elif credits < cost:
-      st.error("❌ Not enough credits!")
-    else:
-      with st.spinner("🚀 Generating via Replicate FLUX Schnell..."):
-        try:
-          out = replicate.run(
-              "black-forest-labs/flux-schnell", input={"prompt": prompt_body}
-          )
-          url = out[0] if isinstance(out, list) else out
-          st.session_state.replicate_result = url
-          deduct_credits(current_user, cost)
-          st.rerun()
-        except Exception as e:
-          st.error(f"Error: {e}")
+            if img_bytes:
+              pil_img = Image.open(io.BytesIO(img_bytes))
+              resp = model.generate_content([pil_img, raw_text])
+            elif audio_bytes:
+              resp = model.generate_content([
+                  {"mime_type": "audio/wav", "data": audio_bytes},
+                  raw_text,
+              ])
+            else:
+              resp = st.session_state.chat_session.send_message(raw_text)
 
-  else:
-    # Default: AI Chat (Text + optional Image + optional Voice)
-    if credits < 1:
-      st.error("❌ Not enough credits!")
-    else:
-      with st.spinner("🤖 Thinking..."):
-        try:
-          st.session_state.messages.append({
-              "role": "user",
-              "content": raw_text,
-              "image": img_bytes,
-              "audio": audio_bytes,
-          })
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": resp.text,
+                "image": None,
+                "audio": None,
+            })
 
-          if img_bytes:
-            pil_img = Image.open(io.BytesIO(img_bytes))
-            resp = model.generate_content([pil_img, raw_text])
-          elif audio_bytes:
-            resp = model.generate_content([
-                {"mime_type": "audio/wav", "data": audio_bytes},
-                raw_text,
-            ])
-          else:
-            resp = st.session_state.chat_session.send_message(raw_text)
+            st.session_state.chat_counter += 1
+            if st.session_state.chat_counter >= 10:
+              deduct_credits(current_user, 1)
+              st.session_state.chat_counter = 0
 
-          st.session_state.messages.append({
-              "role": "assistant",
-              "content": resp.text,
-              "image": None,
-              "audio": None,
-          })
-
-          st.session_state.chat_counter += 1
-          if st.session_state.chat_counter >= 10:
-            deduct_credits(current_user, 1)
-            st.session_state.chat_counter = 0
-
-          st.rerun()
-        except Exception as e:
-          st.error(f"Error: {e}")
+            st.rerun()
+          except Exception as e:
+            st.error(f"Error: {e}")
 
 # ==================== GEMINI OMNI (VIDEO) DEDICATED VIEW ====================
 elif ai_mode == "🎬 Gemini Omni (Video)":
