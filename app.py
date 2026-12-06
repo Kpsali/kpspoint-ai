@@ -17,7 +17,7 @@ st.set_page_config(
     page_title="KPSPOINT AI Studio", page_icon="🚀", layout="centered"
 )
 
-# Custom CSS for Mobile Responsive, Fixed Chat Input & Sticky Category Navbar
+# Custom CSS for Mobile Responsive, Fixed Chat Input, Fixed Popover & Sticky Navbar
 st.markdown(
     """
     <style>
@@ -54,22 +54,41 @@ st.markdown(
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
         }
 
+        /* --- FIXED BOTTOM ATTACHMENT POPOVER (Desktop & Mobile) --- */
+        div[data-testid="stPopover"] {
+            position: fixed !important;
+            bottom: 14px !important;
+            right: 16px !important;
+            z-index: 999999 !important;
+            background-color: #161b22 !important;
+            border: 1px solid #30363d !important;
+            border-radius: 10px !important;
+        }
+
+        .main .block-container {
+            padding-bottom: 120px !important;
+        }
+
         @media screen and (max-width: 768px) {
             .main div.row-widget.stRadio {
                 top: 2.5rem;
                 overflow-x: auto;
             }
+            div[data-testid="stPopover"] {
+                bottom: 10px !important;
+                right: 8px !important;
+            }
             .stChatInput {
                 position: fixed !important;
                 bottom: 10px !important;
-                left: 10px !important;
-                right: 120px !important;
+                left: 8px !important;
+                right: 95px !important;
                 padding: 0px !important;
                 background-color: #0e1117 !important;
                 z-index: 999999 !important;
             }
             .main .block-container {
-                padding-bottom: 110px;
+                padding-bottom: 130px !important;
             }
         }
     </style>
@@ -196,7 +215,10 @@ if "user_email" not in st.session_state:
   st.session_state.user_email = ""
 if "chat_counter" not in st.session_state:
   st.session_state.chat_counter = 0
-
+if "messages" not in st.session_state:
+  st.session_state.messages = []
+if "chat_session" not in st.session_state:
+  st.session_state.chat_session = model.start_chat(history=[])
 if "replicate_result" not in st.session_state:
   st.session_state.replicate_result = None
 if "omni_video_bytes" not in st.session_state:
@@ -415,13 +437,13 @@ if credits <= 0:
   )
   st.stop()
 
-# --- Sticky Mode Selection ---
+# --- Sticky Mode / Info Bar ---
 ai_mode = st.radio(
     "Choose Service Category:",
     [
-        "💬 AI Chat & Voice",
+        "⚡ Unified Command Studio",
+        "🎬 Gemini Omni (Video)",
         "🎥 fal.ai Video Studio",
-        "🎬 Gemini Omni Video",
         "🎨 fal.ai Image Studio",
         "🔊 fal.ai Audio Studio",
         "🧊 fal.ai 3D Studio",
@@ -432,17 +454,13 @@ ai_mode = st.radio(
 
 st.markdown("---")
 
-# ==================== 1. AI CHAT & VOICE ====================
-if ai_mode == "💬 AI Chat & Voice":
-  st.title("🤖 AI Assistant (Chat, Image & Voice)")
-  st.info("🎁 **1 Credit = 10 Chats**")
-
-  if "messages" not in st.session_state:
-    st.session_state.messages = []
-  if "chat_session" not in st.session_state:
-    st.session_state.chat_session = model.start_chat(history=[])
-  if "img_uploader_key" not in st.session_state:
-    st.session_state.img_uploader_key = 0
+# ==================== UNIFIED STUDIO BAR (CHAT + OMNI + FAL + REPLICATE) ====================
+if ai_mode == "⚡ Unified Command Studio":
+  st.markdown("### ⚡ KPSPOINT Unified Command Bar")
+  st.caption(
+      "Tip: Start prompt with `/omni` (Video), `/fal` (Image), `/rep`"
+      " (Image), or normal text for **AI Chat**. Attach image/voice via `📎`."
+  )
 
   if len(st.session_state.messages) > 40:
     st.session_state.messages = st.session_state.messages[-40:]
@@ -456,112 +474,299 @@ if ai_mode == "💬 AI Chat & Voice":
       if message.get("content"):
         st.markdown(message["content"])
 
-  st.markdown("### 🎙️ Voice Input (Optional)")
-  audio_file = st.audio_input("Speak your message:")
-  send_voice = False
-  if audio_file is not None:
-    send_voice = st.button("🚀 Send Voice Query", key="btn_send_voice")
+  if st.session_state.omni_video_bytes is not None:
+    st.subheader("🎬 Latest Gemini Omni Video")
+    st.video(st.session_state.omni_video_bytes, format="video/mp4")
+    if st.session_state.omni_last_bill:
+      bill = st.session_state.omni_last_bill
+      st.info(
+          f"🧾 **Receipt:** {bill['resolution']} × {bill['duration']}s @ "
+          f"₹{bill['rate']}/sec = **₹{bill['total']} ({bill['total']}"
+          f" Credits)** | Balance: **{bill['remaining']} Credits**"
+      )
 
-  st.markdown("### 🖼️ Image Query (Optional)")
-  uploaded_chat_img = st.file_uploader(
-      "Upload an Image to ask AI:",
-      type=["jpg", "png", "jpeg"],
-      key=f"chat_img_{st.session_state.img_uploader_key}",
+  if st.session_state.replicate_result is not None:
+    st.subheader("🚀 Latest Generated Media")
+    st.image(st.session_state.replicate_result)
+
+# Attachment Popover (Fixed at bottom via CSS)
+with st.popover("📎 Attach Image / Voice"):
+  pop_img = st.file_uploader(
+      "Upload Image (for Chat / Omni / fal / Replicate):",
+      type=["jpg", "png", "jpeg", "webp"],
+      key="unified_img_uploader",
   )
-  img_question = ""
-  send_image = False
-  if uploaded_chat_img is not None:
-    st.image(uploaded_chat_img, caption="Selected Image", width=220)
-    img_question = st.text_input(
-        "What do you want to ask about this image? (Optional)",
-        placeholder="e.g., Explain this image",
-        key="img_q_input",
+  if pop_img is not None:
+    st.image(pop_img, caption="Attached Image", width=180)
+
+  pop_audio = st.audio_input("Record Voice:", key="unified_audio_input")
+
+  st.markdown("**Gemini Omni Video Settings:**")
+  col_o1, col_o2, col_o3 = st.columns(3)
+  with col_o1:
+    u_duration = st.selectbox(
+        "Omni Sec:", [3, 5, 8, 10, 15], index=1, key="u_dur"
     )
-    send_image = st.button("🔍 Ask AI about Image", key="btn_send_img")
-
-  text_prompt = st.chat_input("Ask AI anything...")
-
-  action_type = None
-  user_text = ""
-  img_bytes = None
-  audio_bytes = None
-
-  if text_prompt and text_prompt.strip():
-    action_type = "text"
-    user_text = text_prompt.strip()
-  elif send_voice and audio_file is not None:
-    action_type = "voice"
-    audio_bytes = audio_file.getvalue()
-    user_text = "🎙️ Voice Message"
-  elif send_image and uploaded_chat_img is not None:
-    action_type = "image"
-    img_bytes = uploaded_chat_img.getvalue()
-    user_text = (
-        img_question.strip()
-        if img_question and img_question.strip()
-        else "Please analyze this image."
+  with col_o2:
+    u_res = st.selectbox(
+        "Omni Res:", ["360p", "720p", "1080p", "4k"], index=1, key="u_res"
     )
+  with col_o3:
+    u_ratio = st.selectbox("Ratio:", ["16:9", "9:16"], index=0, key="u_ratio")
 
-  if action_type is not None:
+  omni_rates = {"360p": 6, "720p": 15, "1080p": 19, "4k": 35}
+  preview_cost = int(u_duration * omni_rates[u_res])
+  st.caption(
+      f"Omni Bill Preview: ₹{omni_rates[u_res]}/sec × {u_duration}s ="
+      f" **₹{preview_cost} ({preview_cost} Credits)**"
+  )
+
+# Single Typing / Chat Input Bar
+unified_prompt = st.chat_input("Type message, or use /omni, /fal, /rep...")
+
+if unified_prompt and unified_prompt.strip():
+  raw_text = unified_prompt.strip()
+  img_bytes = pop_img.getvalue() if pop_img is not None else None
+  img_mime = (pop_img.type or "image/jpeg") if pop_img is not None else None
+  audio_bytes = pop_audio.getvalue() if pop_audio is not None else None
+
+  # Route based on prefix
+  if raw_text.lower().startswith("/omni "):
+    prompt_body = raw_text[6:].strip()
+    omni_rates = {"360p": 6, "720p": 15, "1080p": 19, "4k": 35}
+    rate_sec = omni_rates[u_res]
+    cost = int(u_duration * rate_sec)
+
+    if not prompt_body:
+      st.warning("Please enter a prompt after `/omni`!")
+    elif credits < cost:
+      st.error(
+          f"❌ Need {cost} Credits (₹{cost}) for {u_res} ({u_duration}s), you"
+          f" have {credits}."
+      )
+    else:
+      with st.spinner("🎬 Generating Gemini Omni Video..."):
+        try:
+          if img_bytes:
+            omni_in = [
+                {
+                    "type": "image",
+                    "data": base64.b64encode(img_bytes).decode("utf-8"),
+                    "mime_type": img_mime,
+                },
+                {"type": "text", "text": prompt_body},
+            ]
+          else:
+            omni_in = prompt_body
+
+          inter = omni_client.interactions.create(
+              model="gemini-omni-1.2-flash",
+              input=omni_in,
+              response_format={
+                  "type": "video",
+                  "duration": f"{u_duration}s",
+                  "resolution": u_res,
+                  "aspect_ratio": u_ratio,
+              },
+          )
+          v_data = getattr(getattr(inter, "output_video", None), "data", None)
+          if not v_data:
+            raise ValueError("No video data returned by gemini-omni-1.2-flash.")
+
+          v_bytes = base64.b64decode(v_data)
+          remaining = deduct_credits(current_user, cost)
+          st.session_state.omni_video_bytes = v_bytes
+          st.session_state.omni_last_bill = {
+              "resolution": u_res.upper(),
+              "duration": u_duration,
+              "rate": rate_sec,
+              "total": cost,
+              "remaining": remaining,
+          }
+          st.rerun()
+        except Exception as e:
+          st.error(f"Error: {e}")
+
+  elif raw_text.lower().startswith("/fal "):
+    prompt_body = raw_text[5:].strip()
+    cost = 1
+    if not prompt_body:
+      st.warning("Please enter a prompt after `/fal`!")
+    elif credits < cost:
+      st.error("❌ Not enough credits!")
+    else:
+      with st.spinner("🎨 Generating via fal.ai FLUX Schnell..."):
+        try:
+          args = {"prompt": prompt_body}
+          if img_bytes:
+            args["image_url"] = fal_client.upload(img_bytes, img_mime)
+          handler = fal_client.submit("fal-ai/flux/schnell", arguments=args)
+          res = handler.get()
+          url = (
+              res.get("images", [{}])[0].get("url")
+              or res.get("image", {}).get("url")
+              or res[0]
+          )
+          deduct_credits(current_user, cost)
+          st.image(url)
+          st.success(f"✅ fal.ai result ready! Deducted {cost} Credits.")
+        except Exception as e:
+          st.error(f"Error: {e}")
+
+  elif raw_text.lower().startswith("/rep "):
+    prompt_body = raw_text[5:].strip()
+    cost = 2
+    if not prompt_body:
+      st.warning("Please enter a prompt after `/rep`!")
+    elif credits < cost:
+      st.error("❌ Not enough credits!")
+    else:
+      with st.spinner("🚀 Generating via Replicate FLUX Schnell..."):
+        try:
+          out = replicate.run(
+              "black-forest-labs/flux-schnell", input={"prompt": prompt_body}
+          )
+          url = out[0] if isinstance(out, list) else out
+          st.session_state.replicate_result = url
+          deduct_credits(current_user, cost)
+          st.rerun()
+        except Exception as e:
+          st.error(f"Error: {e}")
+
+  else:
+    # Default: AI Chat (Text + optional Image + optional Voice)
     if credits < 1:
       st.error("❌ Not enough credits!")
     else:
-      with st.chat_message("user"):
-        if img_bytes:
-          st.image(img_bytes, width=250)
-        if audio_bytes:
-          st.audio(audio_bytes)
-        st.markdown(user_text)
+      with st.spinner("🤖 Thinking..."):
+        try:
+          st.session_state.messages.append({
+              "role": "user",
+              "content": raw_text,
+              "image": img_bytes,
+              "audio": audio_bytes,
+          })
 
-      st.session_state.messages.append({
-          "role": "user",
-          "content": user_text,
-          "image": img_bytes,
-          "audio": audio_bytes,
-      })
+          if img_bytes:
+            pil_img = Image.open(io.BytesIO(img_bytes))
+            resp = model.generate_content([pil_img, raw_text])
+          elif audio_bytes:
+            resp = model.generate_content([
+                {"mime_type": "audio/wav", "data": audio_bytes},
+                raw_text,
+            ])
+          else:
+            resp = st.session_state.chat_session.send_message(raw_text)
 
-      with st.chat_message("assistant"):
-        with st.spinner("⏳ Thinking..."):
-          try:
-            if action_type == "text":
-              response = st.session_state.chat_session.send_message(user_text)
-            elif action_type == "voice":
-              response = model.generate_content([
-                  {"mime_type": "audio/wav", "data": audio_bytes},
-                  (
-                      "Listen to this audio query and answer accordingly in"
-                      " the same language."
-                  ),
-              ])
-            elif action_type == "image":
-              img = Image.open(io.BytesIO(img_bytes))
-              response = model.generate_content([img, user_text])
+          st.session_state.messages.append({
+              "role": "assistant",
+              "content": resp.text,
+              "image": None,
+              "audio": None,
+          })
 
-            reply_text = response.text
-            st.markdown(reply_text)
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": reply_text,
-                "image": None,
-                "audio": None,
-            })
+          st.session_state.chat_counter += 1
+          if st.session_state.chat_counter >= 10:
+            deduct_credits(current_user, 1)
+            st.session_state.chat_counter = 0
 
-            st.session_state.chat_counter += 1
-            if st.session_state.chat_counter >= 10:
-              deduct_credits(current_user, 1)
-              st.session_state.chat_counter = 0
+          st.rerun()
+        except Exception as e:
+          st.error(f"Error: {e}")
 
-            if action_type == "image":
-              st.session_state.img_uploader_key += 1
+# ==================== GEMINI OMNI (VIDEO) DEDICATED VIEW ====================
+elif ai_mode == "🎬 Gemini Omni (Video)":
+  st.title("🎬 Gemini Omni (Video) Studio")
+  st.info(
+      "🎵 Native Audio + Video (3s–15s) via `gemini-omni-1.2-flash` | Text & Image"
+      " to Video"
+  )
 
-            st.rerun()
-          except Exception as e:
-            st.error(f"Error: {e}")
+  omni_res_rates = {"360p": 6, "720p": 15, "1080p": 19, "4k": 35}
+  omni_prompt = st.text_area("Enter video prompt:")
+  c1, c2, c3 = st.columns(3)
+  with c1:
+    dur_s = st.selectbox(
+        "Duration:", list(range(3, 16)), index=2, format_func=lambda s: f"{s}s"
+    )
+  with c2:
+    res_s = st.selectbox(
+        "Resolution:",
+        list(omni_res_rates.keys()),
+        index=1,
+        format_func=lambda r: f"{r.upper()} (₹{omni_res_rates[r]}/sec)",
+    )
+  with c3:
+    ratio_s = st.selectbox("Aspect Ratio:", ["16:9", "9:16"], index=0)
 
-# ==================== 2. fal.ai VIDEO STUDIO ====================
+  img_s = st.file_uploader(
+      "Upload Reference Image (Optional for Image-to-Video):",
+      type=["jpg", "png", "jpeg", "webp"],
+  )
+
+  rate_val = omni_res_rates[res_s]
+  total_bill = int(dur_s * rate_val)
+
+  b1, b2, b3 = st.columns(3)
+  with b1:
+    st.metric("Rate / Sec", f"₹{rate_val}")
+  with b2:
+    st.metric("Duration", f"{dur_s}s")
+  with b3:
+    st.metric("Total Bill", f"₹{total_bill} ({total_bill} Credits)")
+
+  if st.button("Generate Omni Video 🎬"):
+    if not omni_prompt.strip():
+      st.warning("Please enter a prompt!")
+    elif credits < total_bill:
+      st.error(f"❌ Need {total_bill} Credits, you have {credits}.")
+    else:
+      with st.spinner("⏳ Generating video with Gemini Omni 1.2 Flash..."):
+        try:
+          if img_s is not None:
+            raw_b = img_s.getvalue()
+            mime_t = img_s.type or "image/jpeg"
+            b64_s = base64.b64encode(raw_b).decode("utf-8")
+            in_payload = [
+                {"type": "image", "data": b64_s, "mime_type": mime_t},
+                {"type": "text", "text": omni_prompt.strip()},
+            ]
+          else:
+            in_payload = omni_prompt.strip()
+
+          inter = omni_client.interactions.create(
+              model="gemini-omni-1.2-flash",
+              input=in_payload,
+              response_format={
+                  "type": "video",
+                  "duration": f"{dur_s}s",
+                  "resolution": res_s,
+                  "aspect_ratio": ratio_s,
+              },
+          )
+          v_d = getattr(getattr(inter, "output_video", None), "data", None)
+          if not v_d:
+            raise ValueError("No video data returned.")
+          v_bytes = base64.b64decode(v_d)
+          rem = deduct_credits(current_user, total_bill)
+          st.session_state.omni_video_bytes = v_bytes
+          st.session_state.omni_last_bill = {
+              "resolution": res_s.upper(),
+              "duration": dur_s,
+              "rate": rate_val,
+              "total": total_bill,
+              "remaining": rem,
+          }
+          st.success(f"✅ Generated! Billed ₹{total_bill} ({total_bill} Credits).")
+        except Exception as e:
+          st.error(f"Error: {e}")
+
+  if st.session_state.omni_video_bytes is not None:
+    st.video(st.session_state.omni_video_bytes, format="video/mp4")
+
+# ==================== fal.ai VIDEO STUDIO ====================
 elif ai_mode == "🎥 fal.ai Video Studio":
   st.title("🎥 fal.ai Advanced Video Studio")
-
   video_models = {
       "Seedance 2.0 Reference to Video (480p)": {
           "ref": "bytedance/seedance-2.0/reference-to-video",
@@ -604,12 +809,10 @@ elif ai_mode == "🎥 fal.ai Video Studio":
           "res": "4k",
       },
   }
-
   selected_v_model = st.selectbox(
       "Select Video Model & Resolution:", list(video_models.keys())
   )
   v_info = video_models[selected_v_model]
-
   aspect_ratio = st.selectbox(
       "Select Aspect Ratio / Video Size:",
       [
@@ -618,25 +821,16 @@ elif ai_mode == "🎥 fal.ai Video Studio":
           "1080x1080 (Square / 1:1)",
       ],
   )
-
-  if "1080x1920" in aspect_ratio:
-    width, height = 1080, 1920
-  elif "1920x1080" in aspect_ratio:
-    width, height = 1920, 1080
-  else:
-    width, height = 1080, 1080
-
+  width, height = (1920, 1080) if "1920x1080" in aspect_ratio else (1080, 1920)
   v_prompt = st.text_area("Enter video prompt:")
   uploaded_v_img = st.file_uploader(
       "Upload Source / Reference Image/Video:",
       type=["jpg", "png", "jpeg", "mp4"],
   )
-
   duration = st.number_input(
       "Duration (Seconds):", min_value=1, max_value=60, value=5
   )
   cost = int(duration * v_info["rate"])
-
   st.info(
       f"💰 Rate per Second: **₹{v_info['rate']}** | Total Cost: **{cost}"
       f" Credits (₹{cost})**"
@@ -646,7 +840,7 @@ elif ai_mode == "🎥 fal.ai Video Studio":
     if not v_prompt.strip():
       st.warning("Please enter a prompt!")
     elif credits < cost:
-      st.error("❌ Not enough credits! Please recharge.")
+      st.error("❌ Not enough credits!")
     else:
       with st.spinner("⏳ Generating video via fal.ai..."):
         try:
@@ -658,11 +852,9 @@ elif ai_mode == "🎥 fal.ai Video Studio":
               "height": height,
           }
           if uploaded_v_img:
-            img_url = fal_client.upload(
+            inputs["image_url"] = fal_client.upload(
                 uploaded_v_img.getvalue(), "image/jpeg"
             )
-            inputs["image_url"] = img_url
-
           handler = fal_client.submit(v_info["ref"], arguments=inputs)
           result = handler.get()
           video_url = (
@@ -670,136 +862,15 @@ elif ai_mode == "🎥 fal.ai Video Studio":
               or result.get("video_url")
               or result[0]
           )
-
           st.video(video_url)
           deduct_credits(current_user, cost)
-          st.success(
-              f"✅ Video generated successfully & {cost} credits deducted!"
-          )
+          st.success(f"✅ Video generated & {cost} credits deducted!")
         except Exception as e:
           st.error(f"Error: {e}")
 
-# ==================== 2B. GEMINI OMNI 1.2 FLASH VIDEO ====================
-elif ai_mode == "🎬 Gemini Omni Video":
-  st.title("🎬 Gemini Omni 1.2 Flash Video Studio")
-  st.info(
-      "🎵 Generates videos with native audio (3s–15s) via Gemini Interactions"
-      " API (`gemini-omni-1.2-flash`)."
-  )
-
-  omni_res_rates = {
-      "360p": 6,
-      "720p": 15,
-      "1080p": 19,
-      "4k": 35,
-  }
-
-  omni_prompt = st.text_area("Enter video prompt (scene, audio, action):")
-  col1, col2, col3 = st.columns(3)
-  with col1:
-    omni_duration_sec = st.selectbox(
-        "Duration:", list(range(3, 16)), index=2, format_func=lambda s: f"{s}s"
-    )
-  with col2:
-    omni_res = st.selectbox(
-        "Resolution:",
-        list(omni_res_rates.keys()),
-        index=1,
-        format_func=lambda r: f"{r.upper()} (₹{omni_res_rates[r]}/sec)",
-    )
-  with col3:
-    omni_ratio = st.selectbox("Aspect Ratio:", ["16:9", "9:16"], index=0)
-
-  uploaded_omni_img = st.file_uploader(
-      "Upload Reference / Starting Image (Optional):",
-      type=["jpg", "png", "jpeg", "webp"],
-  )
-
-  rate_per_sec = omni_res_rates[omni_res]
-  omni_cost = int(omni_duration_sec * rate_per_sec)
-
-  # --- Billing Summary Box ---
-  st.markdown("### 🧾 Billing Summary")
-  b_col1, b_col2, b_col3 = st.columns(3)
-  with b_col1:
-    st.metric("Rate / Second", f"₹{rate_per_sec}")
-  with b_col2:
-    st.metric("Duration", f"{omni_duration_sec} sec")
-  with b_col3:
-    st.metric("Total Bill", f"₹{omni_cost} ({omni_cost} Credits)")
-
-  if st.button("Generate Omni Video 🎬"):
-    if not omni_prompt.strip():
-      st.warning("Please enter a prompt!")
-    elif credits < omni_cost:
-      st.error(
-          f"❌ Not enough credits! You need {omni_cost} Credits (₹{omni_cost}),"
-          f" but you have {credits} Credits."
-      )
-    else:
-      with st.spinner("⏳ Generating video with Gemini Omni 1.2 Flash..."):
-        try:
-          if uploaded_omni_img is not None:
-            raw_img = uploaded_omni_img.getvalue()
-            mime_type = uploaded_omni_img.type or "image/jpeg"
-            img_b64 = base64.b64encode(raw_img).decode("utf-8")
-            omni_input = [
-                {"type": "image", "data": img_b64, "mime_type": mime_type},
-                {"type": "text", "text": omni_prompt.strip()},
-            ]
-          else:
-            omni_input = omni_prompt.strip()
-
-          interaction = omni_client.interactions.create(
-              model="gemini-omni-1.2-flash",
-              input=omni_input,
-              response_format={
-                  "type": "video",
-                  "duration": f"{omni_duration_sec}s",
-                  "resolution": omni_res,
-                  "aspect_ratio": omni_ratio,
-              },
-          )
-
-          video_data = getattr(
-              getattr(interaction, "output_video", None), "data", None
-          )
-          if not video_data:
-            raise ValueError("No video data returned by gemini-omni-1.2-flash.")
-
-          video_bytes = base64.b64decode(video_data)
-          remaining_credits = deduct_credits(current_user, omni_cost)
-
-          st.session_state.omni_video_bytes = video_bytes
-          st.session_state.omni_last_bill = {
-              "resolution": omni_res.upper(),
-              "duration": omni_duration_sec,
-              "rate": rate_per_sec,
-              "total": omni_cost,
-              "remaining": remaining_credits,
-          }
-          st.success(
-              f"✅ Video generated! Billed ₹{omni_cost} ({omni_cost} Credits)."
-              f" Remaining Credits: {remaining_credits}"
-          )
-        except Exception as e:
-          st.error(f"Error: {e}")
-
-  if st.session_state.omni_video_bytes is not None:
-    st.subheader("Generated Video:")
-    st.video(st.session_state.omni_video_bytes, format="video/mp4")
-    if st.session_state.omni_last_bill:
-      bill = st.session_state.omni_last_bill
-      st.info(
-          f"🧾 **Receipt:** {bill['resolution']} × {bill['duration']}s @ "
-          f"₹{bill['rate']}/sec = **₹{bill['total']} ({bill['total']}"
-          f" Credits)** | Balance: **{bill['remaining']} Credits**"
-      )
-
-# ==================== 3. fal.ai IMAGE STUDIO ====================
+# ==================== fal.ai IMAGE STUDIO ====================
 elif ai_mode == "🎨 fal.ai Image Studio":
   st.title("🎨 fal.ai Advanced Image Studio")
-
   image_models = {
       "FLUX.1 Schnell (₹1 per Megapixel)": {
           "ref": "fal-ai/flux/schnell",
@@ -811,12 +882,10 @@ elif ai_mode == "🎨 fal.ai Image Studio":
       },
       "Nano Banana (₹16 per image)": {"ref": "fal-ai/nano-banana", "cost": 16},
   }
-
   selected_i_model = st.selectbox(
       "Select Image Model:", list(image_models.keys())
   )
   i_info = image_models[selected_i_model]
-
   i_prompt = st.text_input("Enter image prompt:")
   st.info(f"💰 Cost: **{i_info['cost']} Credits (₹{i_info['cost']})**")
 
@@ -837,32 +906,27 @@ elif ai_mode == "🎨 fal.ai Image Studio":
               or result.get("image", {}).get("url")
               or result[0]
           )
-
           st.image(img_url)
           deduct_credits(current_user, i_info["cost"])
           st.success(f"✅ Image generated & {i_info['cost']} credits deducted!")
         except Exception as e:
           st.error(f"Error: {e}")
 
-# ==================== 4. fal.ai AUDIO STUDIO ====================
+# ==================== fal.ai AUDIO STUDIO ====================
 elif ai_mode == "🔊 fal.ai Audio Studio":
   st.title("🔊 fal.ai Audio & TTS Studio")
-
   audio_models = {
       "Gemini 3.1 Flash TTS (₹10)": {
           "ref": "fal-ai/gemini-3.1-flash-tts",
           "rate": 10,
       }
   }
-
   selected_a_model = st.selectbox(
       "Select Audio Model:", list(audio_models.keys())
   )
   a_info = audio_models[selected_a_model]
-
   audio_text = st.text_area("Enter text for TTS:")
   cost = a_info["rate"]
-
   st.info(f"💰 Cost: **{cost} Credits (₹{cost})**")
 
   if st.button("Generate Audio 🔊"):
@@ -873,35 +937,32 @@ elif ai_mode == "🔊 fal.ai Audio Studio":
     else:
       with st.spinner("⏳ Generating audio via fal.ai..."):
         try:
-          arguments = {"text": audio_text.strip()}
-          handler = fal_client.submit(a_info["ref"], arguments=arguments)
+          handler = fal_client.submit(
+              a_info["ref"], arguments={"text": audio_text.strip()}
+          )
           result = handler.get()
           audio_url = (
               result.get("audio", {}).get("url")
               or result.get("audio_url")
               or result[0]
           )
-
           st.audio(audio_url)
           deduct_credits(current_user, cost)
           st.success(f"✅ Audio generated & {cost} credits deducted!")
         except Exception as e:
           st.error(f"Error: {e}")
 
-# ==================== 5. fal.ai 3D STUDIO ====================
+# ==================== fal.ai 3D STUDIO ====================
 elif ai_mode == "🧊 fal.ai 3D Studio":
   st.title("🧊 fal.ai 3D Model Studio")
-
   models_3d = {
       "Tripo H3.1 Image/Text to 3D (₹3)": {
           "ref": "tripo3d/h3.1/image-to-3d",
           "cost": 3,
       }
   }
-
   selected_3d = st.selectbox("Select 3D Model:", list(models_3d.keys()))
   t_info = models_3d[selected_3d]
-
   prompt_3d = st.text_input("Enter 3D prompt:")
   st.info(f"💰 Cost: **{t_info['cost']} Credits (₹{t_info['cost']})**")
 
@@ -911,24 +972,19 @@ elif ai_mode == "🧊 fal.ai 3D Studio":
     else:
       with st.spinner("⏳ Generating 3D model via fal.ai..."):
         try:
-          inputs = {"prompt": prompt_3d.strip() if prompt_3d else ""}
-          handler = fal_client.submit(t_info["ref"], arguments=inputs)
-          result = handler.get()
-          st.success(
-              f"✅ 3D Model generated successfully & {t_info['cost']} credits"
-              " deducted!"
+          handler = fal_client.submit(
+              t_info["ref"],
+              arguments={"prompt": prompt_3d.strip() if prompt_3d else ""},
           )
+          result = handler.get()
+          st.success(f"✅ 3D Model generated & {t_info['cost']} credits deducted!")
           st.json(result)
         except Exception as e:
           st.error(f"Error: {e}")
 
-# ==================== 6. REPLICATE AI STUDIO ====================
+# ==================== REPLICATE AI STUDIO ====================
 elif ai_mode == "🚀 Replicate AI Studio":
   st.title("🚀 Replicate AI Studio (Images & Videos)")
-  st.info(
-      "🎁 Generate high-quality images and videos using Replicate AI models."
-  )
-
   replicate_models = {
       "FLUX 1.1 Pro (Text to Image)": {
           "ref": "black-forest-labs/flux-1.1-pro",
@@ -966,3 +1022,69 @@ elif ai_mode == "🚀 Replicate AI Studio":
           "rate": 43,
       },
   }
+  selected_rep_model = st.selectbox(
+      "Select Replicate Model:", list(replicate_models.keys())
+  )
+  rep_info = replicate_models[selected_rep_model]
+  rep_prompt = st.text_area("Enter prompt:")
+
+  if rep_info["type"] == "image":
+    cost = rep_info["rate"]
+    st.info(f"💰 Cost: **{cost} Credits (₹{cost} per image)**")
+    if st.button("Generate Image via Replicate 🎨"):
+      if not rep_prompt.strip():
+        st.warning("Please enter a prompt!")
+      elif credits < cost:
+        st.error("❌ Not enough credits!")
+      else:
+        with st.spinner("⏳ Generating image via Replicate..."):
+          try:
+            out = replicate.run(
+                rep_info["ref"], input={"prompt": rep_prompt.strip()}
+            )
+            url = out[0] if isinstance(out, list) else out
+            st.session_state.replicate_result = url
+            deduct_credits(current_user, cost)
+            st.success(f"✅ Image generated & {cost} credits deducted!")
+          except Exception as e:
+            st.error(f"Error: {e}")
+
+  elif rep_info["type"] == "video":
+    duration = st.number_input(
+        "Duration (Seconds):", min_value=1, max_value=30, value=5
+    )
+    uploaded_rep_img = st.file_uploader(
+        "Upload Source Image for I2V:", type=["jpg", "png", "jpeg"]
+    )
+    cost = int(duration * rep_info["rate"])
+    st.info(
+        f"💰 Rate per Second: **₹{rep_info['rate']}** | Total Cost: **{cost}"
+        f" Credits (₹{cost})**"
+    )
+    if st.button("Generate Video via Replicate 🎬"):
+      if not rep_prompt.strip():
+        st.warning("Please enter a prompt!")
+      elif not uploaded_rep_img:
+        st.warning("Please upload a source image for Image-to-Video!")
+      elif credits < cost:
+        st.error("❌ Not enough credits!")
+      else:
+        with st.spinner("⏳ Generating video via Replicate..."):
+          try:
+            out = replicate.run(
+                rep_info["ref"],
+                input={"prompt": rep_prompt.strip(), "image": uploaded_rep_img},
+            )
+            url = out[0] if isinstance(out, list) else out
+            st.session_state.replicate_result = url
+            deduct_credits(current_user, cost)
+            st.success(f"✅ Video generated & {cost} credits deducted!")
+          except Exception as e:
+            st.error(f"Error: {e}")
+
+  if st.session_state.replicate_result is not None:
+    st.subheader("Result:")
+    if rep_info["type"] == "image":
+      st.image(st.session_state.replicate_result)
+    elif rep_info["type"] == "video":
+      st.video(st.session_state.replicate_result)
