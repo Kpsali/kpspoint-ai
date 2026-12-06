@@ -510,7 +510,7 @@ with col_o2:
       u_res = st.selectbox(
           "Omni Res:", ["360p", "720p", "1080p", "4k"], index=1, key="u_res"
       )
-    with col_o3:
+with col_o3:
       u_ratio = st.selectbox("Ratio:", ["16:9", "9:16"], index=0, key="u_ratio")
 
     omni_rates = {"360p": 6, "720p": 15, "1080p": 19, "4k": 35}
