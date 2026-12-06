@@ -501,7 +501,7 @@ if pop_audio is not None:
   send_pop_voice = st.button("🎙️ Send Voice", key="btn_pop_send_voice")  
   
   st.markdown("**Gemini Omni Video Settings:**")
-    col_o1, col_o2, col_o3 = st.columns(3)
+col_o1, col_o2, col_o3 = st.columns(3)
     with col_o1:
       u_duration = st.selectbox(
           "Omni Sec:", [3, 5, 8, 10, 15], index=1, key="u_dur"
