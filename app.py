@@ -66,7 +66,7 @@ st.markdown(
         }
 
         .main .block-container {
-            padding-bottom: 90px !important;
+            padding-bottom: 200px !important;
         }
 
         @media screen and (max-width: 768px) {
