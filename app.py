@@ -83,7 +83,7 @@ st.markdown(
                 font-size: 16px !important;
             }
             .main .block-container {
-                padding-bottom: 135px !important;
+                padding-bottom: 90px !important;
             }
         }
     </style>
