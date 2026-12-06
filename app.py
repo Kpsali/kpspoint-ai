@@ -488,17 +488,7 @@ if ai_mode == "⚡ Unified Command Studio":
   if st.session_state.replicate_result is not None:
     st.subheader("🚀 Latest Generated Media")
     st.image(st.session_state.replicate_result)
-    /* --- TYPING BAR SIZE UNCHANGED; POPOVER SITS CLEANLY ABOVE IT --- */
-div[data-testid="stPopover"] {
-    position: fixed !important;
-    bottom: 68px !important;
-    right: 16px !important;
-    z-index: 999999 !important;
-    background-color: #161b22 !important;
-    border: 1px solid #30363d !important;
-    border-radius: 10px !important;
-}
-
+   
 .main .block-container {
     padding-bottom: 130px !important;
 }
