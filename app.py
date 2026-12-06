@@ -76,7 +76,7 @@ st.markdown(
             }
             div[data-testid="stPopover"] {
                 bottom: 10px !important;
-                right: 120px !important;
+                right: 100px !important;
             }
             div[data-testid="stPopover"] > div > button {
                 padding: 4px 10px !important;
