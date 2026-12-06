@@ -57,7 +57,7 @@ st.markdown(
         /* --- TYPING BAR SIZE UNCHANGED; POPOVER SITS CLEANLY ABOVE IT --- */
         div[data-testid="stPopover"] {
             position: fixed !important;
-            bottom: 10px !important;
+            bottom: 68px !important;
             right: 16px !important;
             z-index: 999999 !important;
             background-color: #161b22 !important;
@@ -66,16 +66,16 @@ st.markdown(
         }
 
         .main .block-container {
-            padding-bottom: 90px !important;
+            padding-bottom: 200px !important;
         }
 
-        @media screen and (max-width: 10px) {
+        @media screen and (max-width: 768px) {
             .main div.row-widget.stRadio {
                 top: 2.5rem;
                 overflow-x: auto;
             }
             div[data-testid="stPopover"] {
-                bottom: 10px !important;
+                bottom: 64px !important;
                 right: 10px !important;
             }
             div[data-testid="stPopover"] > div > button {
@@ -83,7 +83,7 @@ st.markdown(
                 font-size: 16px !important;
             }
             .main .block-container {
-                padding-bottom: 135px !important;
+                padding-bottom: 150px !important;
             }
         }
     </style>
@@ -205,6 +205,42 @@ def deduct_credits(email, amount):
   return new_credits
 
 
+def save_chat_message(email, role, content):
+  if not email or not content:
+    return
+  try:
+    supabase.table("chat_history").insert(
+        {"email": email, "role": role, "content": content}
+    ).execute()
+  except Exception:
+    pass
+
+
+def load_chat_history(email):
+  if not email:
+    return []
+  try:
+    res = (
+        supabase.table("chat_history")
+        .select("role, content")
+        .eq("email", email)
+        .order("id", desc=False)
+        .limit(40)
+        .execute()
+    )
+    return [
+        {
+            "role": row["role"],
+            "content": row["content"],
+            "image": None,
+            "audio": None,
+        }
+        for row in (res.data or [])
+    ]
+  except Exception:
+    return []
+
+
 # --- Session State Initialization ---
 if "user_email" not in st.session_state:
   st.session_state.user_email = ""
@@ -212,6 +248,8 @@ if "chat_counter" not in st.session_state:
   st.session_state.chat_counter = 0
 if "messages" not in st.session_state:
   st.session_state.messages = []
+if "chat_loaded_for" not in st.session_state:
+  st.session_state.chat_loaded_for = ""
 if "chat_session" not in st.session_state:
   st.session_state.chat_session = model.start_chat(history=[])
 if "replicate_result" not in st.session_state:
@@ -277,6 +315,7 @@ with st.sidebar:
       cleaned_email = email_input.strip().lower()
       if cleaned_email and "@" in cleaned_email:
         st.session_state.user_email = cleaned_email
+        st.session_state.chat_loaded_for = ""
         st.rerun()
       else:
         st.warning("Please enter a valid email!")
@@ -401,6 +440,7 @@ with st.sidebar:
     if st.button("Sign Out 🚪"):
       st.session_state.user_email = ""
       st.session_state.messages = []
+      st.session_state.chat_loaded_for = ""
       st.session_state.chat_counter = 0
       st.session_state.replicate_result = None
       st.session_state.omni_video_bytes = None
@@ -421,6 +461,10 @@ if not current_user:
       unsafe_allow_html=True,
   )
   st.stop()
+
+if st.session_state.chat_loaded_for != current_user:
+  st.session_state.messages = load_chat_history(current_user)
+  st.session_state.chat_loaded_for = current_user
 
 credits = get_user_credits(current_user)
 if credits is None:
@@ -528,12 +572,15 @@ if ai_mode == "⚡ Unified Command Studio":
     else:
       with st.spinner("🎙️ Listening and replying..."):
         try:
+          user_voice_label = "🎙️ Voice Message"
           st.session_state.messages.append({
               "role": "user",
-              "content": "🎙️ Voice Message",
+              "content": user_voice_label,
               "image": None,
               "audio": audio_bytes,
           })
+          save_chat_message(current_user, "user", user_voice_label)
+
           resp = model.generate_content([
               {"mime_type": audio_mime, "data": audio_bytes},
               (
@@ -547,6 +594,8 @@ if ai_mode == "⚡ Unified Command Studio":
               "image": None,
               "audio": None,
           })
+          save_chat_message(current_user, "assistant", resp.text)
+
           st.session_state.chat_counter += 1
           if st.session_state.chat_counter >= 10:
             deduct_credits(current_user, 1)
@@ -689,6 +738,7 @@ if ai_mode == "⚡ Unified Command Studio":
                 "image": img_bytes,
                 "audio": audio_bytes,
             })
+            save_chat_message(current_user, "user", raw_text)
 
             if img_bytes:
               pil_img = Image.open(io.BytesIO(img_bytes))
@@ -707,6 +757,7 @@ if ai_mode == "⚡ Unified Command Studio":
                 "image": None,
                 "audio": None,
             })
+            save_chat_message(current_user, "assistant", resp.text)
 
             st.session_state.chat_counter += 1
             if st.session_state.chat_counter >= 10:
