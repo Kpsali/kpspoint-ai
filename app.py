@@ -58,7 +58,7 @@ st.markdown(
         div[data-testid="stPopover"] {
             position: fixed !important;
             bottom: 10px !important;
-            right: 50px !important;
+            right: 16px !important;
             z-index: 999999 !important;
             background-color: #161b22 !important;
             border: 1px solid #30363d !important;
@@ -66,7 +66,7 @@ st.markdown(
         }
 
         .main .block-container {
-            padding-bottom: 130px !important;
+            padding-bottom: 30px !important;
         }
 
         @media screen and (max-width: 10px) {
