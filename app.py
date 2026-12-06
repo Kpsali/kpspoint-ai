@@ -187,6 +187,10 @@ if "user_email" not in st.session_state:
 if "chat_counter" not in st.session_state:
   st.session_state.chat_counter = 0
 
+# Initialize Replicate Result Session State
+if "replicate_result" not in st.session_state:
+  st.session_state.replicate_result = None
+
 # --- Check Payment Return from Cashfree ---
 query_params = st.query_params
 if "order_id" in query_params and "email" in query_params:
@@ -368,6 +372,7 @@ with st.sidebar:
       st.session_state.user_email = ""
       st.session_state.messages = []
       st.session_state.chat_counter = 0
+      st.session_state.replicate_result = None
       st.rerun()
 
 # --- Main App UI ---
@@ -414,9 +419,7 @@ st.markdown("---")
 # ==================== 1. AI CHAT & VOICE ====================
 if ai_mode == "💬 AI Chat & Voice":
   st.title("🤖 AI Assistant (Chat, Image & Voice)")
-  st.info(
-      "🎁 **1 Credit = 10 Chats** (ഓരോ 10 ചാറ്റിനും 1 Credit മാത്രമേ കുറയൂ)"
-  )
+  st.info("🎁 **1 Credit = 10 Chats**")
 
   if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -455,7 +458,7 @@ if ai_mode == "💬 AI Chat & Voice":
     st.image(uploaded_chat_img, caption="Selected Image", width=220)
     img_question = st.text_input(
         "What do you want to ask about this image? (Optional)",
-        placeholder="e.g., Explain this image in Malayalam",
+        placeholder="e.g., Explain this image",
         key="img_q_input",
     )
     send_image = st.button("🔍 Ask AI about Image", key="btn_send_img")
@@ -789,7 +792,9 @@ elif ai_mode == "🧊 fal.ai 3D Studio":
 # ==================== 6. REPLICATE AI STUDIO ====================
 elif ai_mode == "🚀 Replicate AI Studio":
   st.title("🚀 Replicate AI Studio (Images & Videos)")
-  st.info("🎁 Replicate AI വഴി ഹൈ-ക്വാളിറ്റി ചിത്രങ്ങളും വീഡിയോകളും നിർമ്മിക്കാം.")
+  st.info(
+      "🎁 Generate high-quality images and videos using Replicate AI models."
+  )
 
   replicate_models = {
       "FLUX 1.1 Pro (Text to Image)": {
@@ -856,7 +861,8 @@ elif ai_mode == "🚀 Replicate AI Studio":
             else:
               img_url = output
 
-            st.image(img_url)
+            # Save result to Session State
+            st.session_state.replicate_result = img_url
             deduct_credits(current_user, cost)
             st.success(
                 f"✅ Image generated successfully & {cost} credits deducted!"
@@ -896,10 +902,19 @@ elif ai_mode == "🚀 Replicate AI Studio":
             else:
               video_url = output
 
-            st.video(video_url)
+            # Save result to Session State
+            st.session_state.replicate_result = video_url
             deduct_credits(current_user, cost)
             st.success(
                 f"✅ Video generated successfully & {cost} credits deducted!"
             )
           except Exception as e:
             st.error(f"Error: {e}")
+
+  # --- Result Display Section (Persistent) ---
+  if st.session_state.replicate_result is not None:
+    st.subheader("Result:")
+    if rep_info["type"] == "image":
+      st.image(st.session_state.replicate_result)
+    elif rep_info["type"] == "video":
+      st.video(st.session_state.replicate_result)
