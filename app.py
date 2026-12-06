@@ -48,7 +48,7 @@ st.markdown(
             top: 2.8rem;
             z-index: 999;
             background-color: #0e1117;
-            padding: 8px 10px;
+            padding: 130px 10px;
             border: 1px solid #30363d;
             border-radius: 10px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
