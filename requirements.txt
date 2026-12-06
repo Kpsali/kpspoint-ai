@@ -9,3 +9,4 @@ langchain
 langchain-community
 gTTS
 fal-client
+google-genai
