@@ -75,8 +75,8 @@ st.markdown(
                 overflow-x: auto;
             }
             div[data-testid="stPopover"] {
-                bottom: 64px !important;
-                right: 10px !important;
+                bottom: 10px !important;
+                right: 130px !important;
             }
             div[data-testid="stPopover"] > div > button {
                 padding: 4px 10px !important;
