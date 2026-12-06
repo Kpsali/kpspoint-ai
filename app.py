@@ -457,31 +457,6 @@ st.markdown("---")
 # ==================== UNIFIED STUDIO BAR (CHAT + OMNI + FAL + REPLICATE) ====================
 if ai_mode == "⚡ Unified Command Studio":
   st.markdown("### ⚡ KPSPOINT Unified Command Bar")
-/* --- TYPING BAR SIZE UNCHANGED; POPOVER SITS CLEANLY ABOVE IT --- */
-div[data-testid="stPopover"] {
-    position: fixed !important;
-    bottom: 68px !important;
-    right: 16px !important;
-    z-index: 999999 !important;
-    background-color: #161b22 !important;
-    border: 1px solid #30363d !important;
-    border-radius: 10px !important;
-}
-
-.main .block-container {
-    padding-bottom: 130px !important;
-}
-
-@media screen and (max-width: 768px) {
-    div[data-testid="stPopover"] {
-        bottom: 64px !important;
-        right: 10px !important;
-    }
-    div[data-testid="stPopover"] > div > button {
-        padding: 4px 10px !important;
-        font-size: 12px !important;
-    }
-}
   st.caption(
       "Tip: Start prompt with `/omni` (Video), `/fal` (Image), `/rep`"
       " (Image), or normal text for **AI Chat**. Attach image/voice via `📎`."
