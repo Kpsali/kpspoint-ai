@@ -57,7 +57,7 @@ st.markdown(
         /* --- TYPING BAR SIZE UNCHANGED; POPOVER SITS CLEANLY ABOVE IT --- */
         div[data-testid="stPopover"] {
             position: fixed !important;
-            bottom: 78px !important;
+            bottom: 10px !important;
             right: 16px !important;
             z-index: 999999 !important;
             background-color: #161b22 !important;
