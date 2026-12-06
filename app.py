@@ -1,4 +1,4 @@
-import base64
+ import base64
 import io
 import os
 import tempfile
@@ -961,3 +961,8 @@ elif ai_mode == "🚀 Replicate AI Studio":
           "rate": 21,
       },
       "Wan 2.1 I2V (720p)": {
+          "ref": "wavespeedai/wan-2.1-i2v-720p",
+          "type": "video",
+          "rate": 43,
+      },
+  }
