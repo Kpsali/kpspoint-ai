@@ -495,8 +495,12 @@ if ai_mode == "⚡ Unified Command Studio":
       st.image(pop_img, caption="Attached Image", width=180)
 
     pop_audio = st.audio_input("Record Voice:", key="unified_audio_input")
-
-    st.markdown("**Gemini Omni Video Settings:**")
+    send_pop_voice = False
+if pop_audio is not None:
+  st.audio(pop_audio)
+  send_pop_voice = st.button("🎙️ Send Voice", key="btn_pop_send_voice")  
+  
+  st.markdown("**Gemini Omni Video Settings:**")
     col_o1, col_o2, col_o3 = st.columns(3)
     with col_o1:
       u_duration = st.selectbox(
