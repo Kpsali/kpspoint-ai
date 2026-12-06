@@ -488,17 +488,7 @@ if ai_mode == "⚡ Unified Command Studio":
   if st.session_state.replicate_result is not None:
     st.subheader("🚀 Latest Generated Media")
     st.image(st.session_state.replicate_result)
-    @media screen and (max-width: 768px) {
-    div[data-testid="stPopover"] {
-        bottom: 64px !important;
-        right: 10px !important;
-    }
-    div[data-testid="stPopover"] > div > button {
-        padding: 4px 10px !important;
-        font-size: 12px !important;
-    }
-}  
-
+   
 # Attachment Popover (Fixed at bottom via CSS)
 with st.popover("📎 Attach Image / Voice"):
   pop_img = st.file_uploader(
