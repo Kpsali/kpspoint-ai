@@ -80,7 +80,7 @@ st.markdown(
             }
             div[data-testid="stPopover"] > div > button {
                 padding: 4px 10px !important;
-                font-size: 12px !important;
+                font-size: 16px !important;
             }
             .main .block-container {
                 padding-bottom: 135px !important;
