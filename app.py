@@ -457,7 +457,7 @@ st.markdown("---")
 # ==================== UNIFIED STUDIO BAR (CHAT + OMNI + FAL + REPLICATE) ====================
 if ai_mode == "⚡ Unified Command Studio":
   st.markdown("### ⚡ KPSPOINT Unified Command Bar")
-    /* --- TYPING BAR SIZE UNCHANGED; POPOVER SITS CLEANLY ABOVE IT --- */
+/* --- TYPING BAR SIZE UNCHANGED; POPOVER SITS CLEANLY ABOVE IT --- */
 div[data-testid="stPopover"] {
     position: fixed !important;
     bottom: 68px !important;
