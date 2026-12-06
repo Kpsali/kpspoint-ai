@@ -506,7 +506,7 @@ if pop_audio is not None:
       u_duration = st.selectbox(
           "Omni Sec:", [3, 5, 8, 10, 15], index=1, key="u_dur"
       )
-    with col_o2:
+with col_o2:
       u_res = st.selectbox(
           "Omni Res:", ["360p", "720p", "1080p", "4k"], index=1, key="u_res"
       )
