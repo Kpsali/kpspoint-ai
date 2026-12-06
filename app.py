@@ -69,7 +69,7 @@ st.markdown(
             padding-bottom: 130px !important;
         }
 
-        @media screen and (max-width: 100px) {
+        @media screen and (max-width: 10px) {
             .main div.row-widget.stRadio {
                 top: 2.5rem;
                 overflow-x: auto;
