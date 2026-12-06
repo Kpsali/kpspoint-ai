@@ -490,7 +490,7 @@ if ai_mode == "⚡ Unified Command Studio":
     st.image(st.session_state.replicate_result)
    
 .main .block-container {
-    padding-bottom: 130px !important;
+padding-bottom: 130px !important;
 }
 
 @media screen and (max-width: 768px) {
