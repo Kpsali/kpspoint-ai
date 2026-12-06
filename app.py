@@ -61,7 +61,7 @@ st.markdown(
             right: 16px !important;
             z-index: 999999 !important;
             background-color: #161b22 !important;
-            border: 10px solid #30363d !important;
+            border: 1px solid #30363d !important;
             border-radius: 10px !important;
         }
 
