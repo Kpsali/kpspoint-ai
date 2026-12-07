@@ -1080,7 +1080,7 @@ elif ai_mode == "🧊 fal.ai 3D Studio":
 elif ai_mode == "🚀 Replicate AI Studio":
   st.title("🚀 Replicate AI Studio (Images & Videos)")
   replicate_models = {
-      "FLUX 1.1 Pro (Text to Image)": {
+      "black-forest-labs/flux-1.1-pro (Text to Image)": {
           "ref": "black-forest-labs/flux-1.1-pro",
           "type": "image",
           "rate": 7,
